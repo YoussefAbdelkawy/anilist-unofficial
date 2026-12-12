@@ -49,7 +49,7 @@ A full, phased plan for building an unofficial AniList client: browse and search
 6. Show that query's results on a placeholder home screen.
 7. Add Jest + React Native Testing Library with one passing test.
 8. Add GitHub Actions: lint, type-check, test on every PR.
-9. Register an API client in AniList developer settings and store the client id in app config.
+9. Create a free app entry at anilist.co/settings/developer (self-serve, takes two minutes, no approval or API key) and put its client id in app config. This is only what makes the "Log in with AniList" button work; public data needs nothing at all.
 10. Draw wireframes for Home, Search, Media detail, List, Profile; pick colours and fonts; commit to `docs/design`.
 11. Create GitHub milestones for Phases 1–6 and open issues from [FEATURES.md](FEATURES.md).
 
