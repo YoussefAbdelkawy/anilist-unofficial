@@ -10,7 +10,7 @@ Planning. See **[PLAN.md](PLAN.md)** for the phased roadmap with steps, and **[F
 
 ## Roadmap
 
-- [ ] **Phase 0** — Setup (Kotlin + Compose project, CI)
+- [x] **Phase 0** — Setup (Kotlin + Compose project, CI) — only the AniList client ID is left for you
 - [ ] **Phase 1** — First AniList query: next episode for 3 shows
 - [ ] **Phase 2** — Log in with AniList + Watching list with countdowns
 - [ ] **Phase 3** — Notifications for every episode
@@ -20,6 +20,32 @@ Planning. See **[PLAN.md](PLAN.md)** for the phased roadmap with steps, and **[F
 - [ ] **Phase 7** — Publish on Google Play
 - [ ] **Phase 8** — Later: iOS, server push, extras
 
+## Getting started
+
+1. Install [Android Studio](https://developer.android.com/studio) and open this folder.
+2. Download the AniList schema once (Apollo uses it to generate Kotlin code for each query), then commit it:
+   ```
+   ./gradlew :app:downloadAnilistApolloSchemaFromIntrospection
+   ```
+   This writes `app/src/main/graphql/schema.graphqls`.
+3. For login (needed from Phase 2): create an app at [anilist.co/settings/developer](https://anilist.co/settings/developer) with the redirect URL `anilistunofficial://auth`, then add its client ID to `local.properties` (never committed):
+   ```
+   anilist.clientId=12345
+   ```
+4. Run the `app` configuration on a phone or emulator.
+
+Useful commands: `./gradlew spotlessApply` (fix formatting), `./gradlew :app:testDebugUnitTest` (tests), `./gradlew :app:lintDebug` (lint).
+
+## Project layout
+
+```
+app/src/main/java/.../
+  data/     AniList API, local database, settings
+  domain/   notification rules and other app logic
+  ui/       screens and theme
+app/src/main/graphql/   AniList schema and GraphQL queries
+```
+
 ## Stack
 
-Kotlin, Jetpack Compose, Apollo Kotlin (GraphQL), Room, WorkManager, Hilt.
+Kotlin, Jetpack Compose, Apollo Kotlin (GraphQL), Room, DataStore, WorkManager, Hilt, Coil. Gradle 9.7, Android Gradle Plugin 9.3, min SDK 26, target SDK 36.
