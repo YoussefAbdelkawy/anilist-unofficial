@@ -1,240 +1,193 @@
-# AniList Unofficial — Project Plan
+# Project Plan
 
-A full, phased plan for building an unofficial AniList client: browse and search anime and manga, track your lists, and stay on top of what is airing, all powered by the public [AniList GraphQL API](https://docs.anilist.co).
+An Android app, built on AniList, that tells you when new anime episodes drop, **the way you want**: every episode, every N episodes (binge mode), only when the season ends, or not at all. It also has an AniChart-style seasonal chart.
 
-> **Assumptions.** This plan was written without access to the original planning chat, so it assumes:
-> - A **cross-platform mobile app** (Android first, iOS second), with a web build as a bonus.
-> - **Stack:** Expo (React Native) + TypeScript, Apollo Client or urql for GraphQL, GraphQL Code Generator for typed queries.
-> - A **solo or very small team**, working part time.
-> - Non-commercial, open source, clearly labelled as not affiliated with AniList.
->
-> If any of these are wrong (for example a web app, Flutter, or a desktop app), the phases and milestones still hold; only the tooling lines change.
+This plan follows what was agreed in the original planning chat. The full features list is in [FEATURES.md](FEATURES.md).
 
----
+## What we agreed
 
-## Guiding principles
+- **Data source: the AniList API** (`https://graphql.anilist.co`). AniChart is made by the AniList team and uses the same API, so it's the same data. The API is free for non-commercial use, and reading public data (like airing schedules) needs no key or account.
+- **Log in with AniList.** The app pulls your Watching and Planning lists, so you don't re-add shows. This also keeps the app within AniList's terms, which only allow tracker-style apps that sync with AniList accounts.
+- **The new part:** a notification mode for each show, including **"every N episodes"**, which no existing app offers.
+- **Free, no ads, no payments** = non-commercial, so no permission from AniList is needed.
+- **Android first**, in **Kotlin + Jetpack Compose**. iOS maybe later.
+- **No server at first.** WorkManager on the phone checks the schedule every hour and shows local notifications.
+- **Publish on Google Play** ($25 one-time fee).
 
-1. **Ship a usable app early.** Every phase ends with something you can install and use.
-2. **Respect the API.** AniList rate-limits requests (90 per minute normally, lower when degraded; see [rate limiting](https://docs.anilist.co/guide/rate-limiting)). Cache aggressively, batch queries, back off on `429`.
-3. **Offline-friendly.** Lists and recently viewed entries should open without a network.
-4. **Accessible and fast.** Dark mode, large text support, screen reader labels, and smooth lists from day one.
+## Rules to respect (AniList terms)
 
----
+- **Name:** don't call it just "AniList" or "AniChart". Safest is your own name plus "for AniList" (e.g. "BingeBell for AniList", "Drop Alert for AniList"). Google Play can reject an app whose main name is another company's brand. *Decision needed before Phase 7.*
+- **No mass downloading:** only request what's needed (the user's list and the current season's schedule). Never copy the whole database.
+- **Rate limits:** stay well under AniList's limit (90 requests/minute normally). Batch shows into one query and cache results.
+- **If ads are ever added,** re-check the official terms first.
 
 ## Phase overview
 
-| # | Phase | Goal | Rough length |
-|---|-------|------|--------------|
-| 0 | Foundations | Repo, tooling, API access, design direction | 1 week |
-| 1 | Read-only browsing (MVP) | Discover and view anime/manga without logging in | 2–3 weeks |
-| 2 | Accounts & list tracking | Log in with AniList and manage your lists | 2–3 weeks |
-| 3 | Social & profile | Profiles, activity feed, favourites, stats | 2–3 weeks |
-| 4 | Airing & notifications | Airing calendar, episode reminders, AniList notifications | 2 weeks |
-| 5 | Polish, performance & offline | Caching, offline mode, accessibility, theming | 2 weeks |
-| 6 | Beta & release | Testing, store listings, launch | 2 weeks |
-| 7 | Post-launch | Feedback loop and extra features | ongoing |
+| # | Phase | You end up with |
+|---|-------|-----------------|
+| 0 | Setup | A project that builds, with CI |
+| 1 | First AniList query | The next episode of 3 shows shown on screen |
+| 2 | Login + Watching list | Your own Watching list with countdowns |
+| 3 | Every-episode notifications | A working app you use yourself |
+| 4 | Notification modes | Every N episodes, season end, off, progress-aware alerts |
+| 5 | Seasonal chart | An AniChart-style screen for the whole season |
+| 6 | Polish | Settings, offline cache, themes, reliability |
+| 7 | Publish on Google Play | v1.0 live on Play |
+| 8 | Later | iOS, server push, extras |
+
+Phases 1–3 already give you an app you can use every day.
 
 ---
 
-## Phase 0 — Foundations
-
-**Goal:** everything needed so feature work can start without friction.
+## Phase 0 — Setup
 
 **Steps**
-1. Add licence (MIT), `CONTRIBUTING.md`, issue and PR templates.
-2. Scaffold the app: `npx create-expo-app` with TypeScript and Expo Router.
-3. Add ESLint, Prettier and strict `tsconfig`; add a `pre-commit` hook.
-4. Add the GraphQL client (urql or Apollo) pointing at `https://graphql.anilist.co`.
-5. Set up GraphQL Code Generator; write one test query (trending anime) and generate types.
-6. Show that query's results on a placeholder home screen.
-7. Add Jest + React Native Testing Library with one passing test.
-8. Add GitHub Actions: lint, type-check, test on every PR.
-9. Create a free app entry at anilist.co/settings/developer (self-serve, takes two minutes, no approval or API key) and put its client id in app config. This is only what makes the "Log in with AniList" button work; public data needs nothing at all.
-10. Draw wireframes for Home, Search, Media detail, List, Profile; pick colours and fonts; commit to `docs/design`.
-11. Create GitHub milestones for Phases 1–6 and open issues from [FEATURES.md](FEATURES.md).
+1. Install Android Studio and create an "Empty Compose Activity" project (Kotlin, min SDK 26).
+2. Pick the app's working name and package id (e.g. `com.yourname.bingebell`). The final name can wait until Phase 7.
+3. Add dependencies: Apollo Kotlin (GraphQL), Hilt (DI), Room (local storage), DataStore (settings), WorkManager, Coil (images), Navigation Compose.
+4. Download AniList's GraphQL schema into the project so Apollo generates typed Kotlin classes.
+5. Set up the folders: `data/` (API, database), `domain/` (notification logic), `ui/` (screens).
+6. Add ktlint/detekt and one unit test.
+7. Add GitHub Actions: build, lint and unit tests on every push.
+8. Create an app entry at anilist.co/settings/developer (free, self-serve, about two minutes): name + redirect URI like `bingebell://auth`. Save the client ID in `local.properties`, not in git. This is only for the login button in Phase 2.
 
-**Accomplishments / milestone**
-- ✅ App runs on an Android device/emulator and shows a "hello AniList" screen with live data from one query.
-- ✅ CI passes on `main`.
-- ✅ Wireframes for core screens committed to `/docs/design`.
+**Done when**
+- ✅ The app builds and runs on a phone or emulator.
+- ✅ CI is green.
 
 ---
 
-## Phase 1 — Read-only browsing (MVP)
-
-**Goal:** a useful app with no login required.
+## Phase 1 — First AniList query
 
 **Steps**
-1. Build the app shell: bottom tabs (Home, Search, Lists, Profile) with placeholder screens.
-2. Build shared UI: media card, horizontal carousel, grid, loading skeleton, error and empty states.
-3. Add a network wrapper that handles errors, retries and `429` back-off.
-4. Home: write queries for trending, popular this season, upcoming, all-time popular; add anime/manga tabs.
-5. Search: text input with debounce, results list with infinite scroll.
-6. Search: filters sheet (format, genre, tags, year, season, status, score, country) and sort options.
-7. Media detail: header (cover, banner, titles), synopsis with spoiler handling, score and rankings.
-8. Media detail: info section (episodes/chapters, studios, status), genres and tags.
-9. Media detail: relations, recommendations, characters and staff carousels.
-10. Character and staff pages; studio page if time allows.
-11. Adult content filter (off by default).
-12. Write tests for query hooks and formatters; fix bugs.
-13. Make an internal Android build and share with 2–3 testers.
+1. Write a GraphQL query that gets a show's `nextAiringEpisode { episode airingAt timeUntilAiring }`, title, cover and total episodes.
+2. Make a repository function `getNextEpisode(mediaId)` that calls it with Apollo.
+3. Hard-code 3 show IDs you're watching.
+4. Show them in a simple Compose list: cover, title, "Episode 7 in 2d 4h".
+5. Add a live countdown that updates every minute.
+6. Handle loading, errors and "no next episode" (finished or not yet scheduled).
+7. Unit test the countdown formatting.
 
-**Accomplishments / milestone**
-- ✅ A user can find any anime or manga and read its full details.
-- ✅ Internal test build (APK / Expo dev build) shared with 2–3 friends.
-- ✅ Basic unit tests for query hooks and formatting helpers.
+**Done when**
+- ✅ The screen shows the next episode number and date for 3 real shows.
 
 ---
 
-## Phase 2 — Accounts & list tracking
-
-**Goal:** the core reason people use an AniList client: tracking.
+## Phase 2 — Login with AniList + your Watching list
 
 **Steps**
-1. Implement the AniList OAuth flow (implicit grant) with `expo-auth-session`.
-2. Store the token in `expo-secure-store`; attach it to GraphQL requests; add log out.
-3. Fetch the viewer: name, avatar, title language, score format, adult setting; apply them app-wide.
-4. Lists screen: tabs per status plus custom lists, using `MediaListCollection`.
-5. Add sort, filter and list/grid toggle.
-6. One-tap +1 progress with optimistic update and rollback.
-7. Full entry editor sheet: status, score (in the user's format), progress, dates, rewatches, notes, private.
-8. Add / edit / remove buttons on the media detail page.
-9. Auto-mark Completed when the last episode/chapter is reached (optional prompt).
-10. Tests for mutations and score-format conversion.
-11. Check edits show up correctly on anilist.co; internal build to testers.
+1. Add a "Log in with AniList" button that opens AniList's login page (implicit grant) in a Custom Tab.
+2. Catch the redirect (`bingebell://auth#access_token=...`) and save the token in EncryptedSharedPreferences.
+3. Send the token with every API request; add log out.
+4. Get the logged-in user (`Viewer`): name, avatar, title language preference.
+5. Fetch the user's **Watching** and **Planning** lists (`MediaListCollection`), including progress.
+6. Replace the hard-coded shows with the Watching list, with countdowns, sorted by soonest episode.
+7. Save the list in Room so it opens instantly and works offline.
+8. Pull-to-refresh.
+9. Handle token expiry (tokens last 1 year, with no refresh): send the user back to log in.
 
-**Accomplishments / milestone**
-- ✅ A logged-in user can manage their whole AniList library from the app, and changes appear on anilist.co.
-- ✅ Token handled securely; no secrets in the repo.
-- ✅ Tests for mutations and score-format conversions.
+**Done when**
+- ✅ You log in and see your own Watching list with countdowns.
 
 ---
 
-## Phase 3 — Social & profile
-
-**Goal:** the community side of AniList.
+## Phase 3 — Notifications for every episode
 
 **Steps**
-1. Profile header: avatar, banner, bio with markdown rendering.
-2. Favourites section and favourite toggle on media, character, staff, studio pages.
-3. Stats screen: watch time, genres, scores, formats with charts.
-4. View other users: profile page, their lists, follow / unfollow.
-5. Activity feed: following and global tabs, text and list activities.
-6. Likes and replies on activities.
-7. Post a text status.
-8. Score distribution chart and reviews on media pages.
-9. Recommendation voting (stretch).
-10. Tests and an internal build.
+1. Add a notification channel ("New episodes") and ask for notification permission (Android 13+).
+2. Write a `CheckAiringWorker` (WorkManager, every hour, only with network).
+3. The worker gets the airing schedule for all followed shows in **one** batched query.
+4. Compare with what's stored in Room: if an episode has aired since the last check, show a notification ("Frieren — Episode 8 is out").
+5. Store "last notified episode" per show so nothing is sent twice.
+6. Tapping the notification opens the show in the app (or on AniList).
+7. Test on a real phone with battery saver and after a reboot.
 
-**Accomplishments / milestone**
-- ✅ Profile and stats screen matches the depth of the website's profile.
-- ✅ A user can read and post to their activity feed.
+**Done when**
+- ✅ Your phone notifies you when a new episode of a show you're watching airs. **You can now use the app yourself.**
 
 ---
 
-## Phase 4 — Airing & notifications
-
-**Goal:** never miss an episode.
+## Phase 4 — Notification modes (the new part)
 
 **Steps**
-1. Airing schedule query for the current week; convert times to local time zone.
-2. Calendar screen with day tabs; filter "on my list" vs everything.
-3. Next-episode countdown on media detail and list entries.
-4. Notifications inbox from AniList, with unread badge on the tab.
-5. Mark notifications as read.
-6. Set up `expo-notifications` and permission prompt.
-7. Background task that checks the schedule and schedules local reminders for shows the user is watching.
-8. Reminder settings: global on/off and per-show.
-9. Test reminders on a real device across time zones.
+1. Add a `notifyMode` per show in Room: `EVERY_EPISODE`, `EVERY_N`, `SEASON_END`, `OFF`, plus `n` for every-N.
+2. Add a mode picker on each show (bottom sheet): the 4 modes, with a number picker for N.
+3. **Every N:** keep a counter of aired episodes since the last alert, and notify when it reaches N ("3 new episodes of Dandadan are ready to binge").
+4. **Season end:** notify when the final episode airs (`episodes` count reached, or status becomes FINISHED).
+5. **Off:** no alerts, but the show stays on the list.
+6. Default mode setting for new shows.
+7. **Progress-aware alerts (optional):** use the user's AniList progress to notify "You're 3 episodes behind".
+8. Unit tests for every mode, including edge cases: delays, double episodes, unknown episode count.
 
-**Accomplishments / milestone**
-- ✅ Users get a reminder on their phone when an episode of a show they watch airs.
-- ✅ Notifications inbox mirrors AniList's.
+**Done when**
+- ✅ Each show can have its own mode, and every-N and season-end alerts fire correctly.
 
 ---
 
-## Phase 5 — Polish, performance & offline
-
-**Goal:** make it feel like a finished product.
+## Phase 5 — Seasonal chart
 
 **Steps**
-1. Persist the GraphQL cache to storage; open lists and recent pages offline.
-2. Queue list edits made offline and sync when back online.
-3. Switch to fast image caching (`expo-image`) and virtualised lists (FlashList).
-4. Profile a 1,000+ entry list on a mid-range phone and fix slow spots.
-5. Themes: light, dark, AMOLED; accent colour.
-6. Accessibility pass: labels, contrast, dynamic text size.
-7. Localisation setup; Arabic with RTL as stretch.
-8. Opt-in crash reporting.
-9. "Airing today" widget (stretch).
+1. Query the current season's anime (`Page { media(season, seasonYear, type: ANIME) }`), paged, sorted by popularity.
+2. Grid screen like AniChart: cover, title, studio, genres, countdown to next episode.
+3. Switch between seasons (winter, spring, summer, fall) and years.
+4. Filters: format (TV, movie, ONA), genre; hide adult content.
+5. A button on each card: "Add to Watching/Planning" (saves to AniList) and set its notification mode.
+6. Show page: synopsis, episode count, airing schedule, link to AniList.
+7. Cache each season so it isn't re-downloaded every time.
 
-**Accomplishments / milestone**
-- ✅ App opens to the user's list in under 2 seconds on a mid-range Android phone.
-- ✅ Edits made offline sync correctly.
-- ✅ Accessibility checklist passed.
+**Done when**
+- ✅ You can browse the season, add a show, and pick its alert mode from one screen.
 
 ---
 
-## Phase 6 — Beta & release
-
-**Goal:** get it into people's hands.
+## Phase 6 — Polish
 
 **Steps**
-1. Set up EAS Build and versioning; write a changelog.
-2. Closed beta on Google Play internal testing (TestFlight for iOS if ready); add a feedback form.
-3. Add end-to-end tests (Maestro) for login, list edit and search.
-4. Fix the top bugs from beta.
-5. Make store assets: icon, screenshots, description with the "unofficial" disclaimer.
-6. Publish a privacy policy page.
-7. Release v1.0 on Google Play and GitHub Releases; App Store after.
-8. Document the release process in `docs/release.md`.
+1. Settings screen: default mode, quiet hours, check frequency, log out.
+2. Themes: light, dark, follow system; Material You colours.
+3. Bottom navigation: My shows, Seasonal chart, Settings.
+4. Back-off and retry on errors and rate limits (HTTP 429).
+5. Empty states and first-run onboarding (log in → pick modes).
+6. Accessibility: content descriptions, large text, contrast.
+7. Optional: Arabic translation with right-to-left layout.
+8. Opt-in crash reporting (Firebase Crashlytics).
 
-**Accomplishments / milestone**
-- ✅ v1.0 public on at least one store.
-- ✅ Privacy policy and disclaimer live.
-- ✅ Release process documented so updates are one command.
+**Done when**
+- ✅ A friend can install it and set it up without help.
 
 ---
 
-## Phase 7 — Post-launch (ongoing)
+## Phase 7 — Publish on Google Play
 
-**Steps** (repeat each cycle)
-1. Collect feedback from store reviews and GitHub issues.
-2. Pick the next features from the list below and [FEATURES.md](FEATURES.md).
-3. Build, test, release, and update the changelog.
+**Steps**
+1. **Choose the final name** ("___ for AniList") and make an icon that doesn't use AniList's logo.
+2. Write a short privacy policy (what's stored: the AniList token and your list, on the phone only) and host it on GitHub Pages.
+3. Create a Google Play developer account ($25 one-time).
+4. Make a signed release build (AAB); set up versioning.
+5. Store listing: description with "Unofficial, not affiliated with AniList", screenshots, data safety form.
+6. Closed testing with friends (Play requires testers before production for new personal accounts), then fix bugs.
+7. Release to production.
 
-Ideas to pick from based on feedback:
-- Forum/threads reading and replying.
-- Manga/anime import & export, list backups.
-- Tablet and foldable layouts; full web build; desktop via Tauri/Electron.
-- Advanced search presets and saved filters.
-- Multiple accounts.
-- iOS widgets, Wear OS / watch complications.
-
-**Accomplishments / milestone**
-- ✅ Regular release cadence (e.g. monthly) with public changelog.
-- ✅ Issue templates and roadmap labels so contributors can pick up work.
+**Done when**
+- ✅ v1.0 is live on Google Play.
 
 ---
 
-## Cross-cutting concerns
+## Phase 8 — Later
 
-- **API etiquette:** follow AniList's [terms and API guidance](https://docs.anilist.co); identify the client; don't scrape; respect rate limits.
-- **Security:** OAuth token in secure storage only; never log tokens; client id in config, not hard-coded secrets.
-- **Testing:** unit (Jest), component (React Native Testing Library), E2E (Maestro) by Phase 6.
-- **Branding:** do not use AniList's logo as the app icon; name and visuals must make clear it's unofficial.
+- **Server push:** if many people use it, move the hourly check to a small free server or GitHub Actions + Firebase Cloud Messaging, so phones don't each call AniList.
+- **iOS** version (App Store costs $99/year).
+- Home screen widget: "Airing today".
+- Update AniList progress straight from a notification ("Mark ep 8 watched").
+- Manga chapter alerts.
+- Telegram/Discord alerts as an option.
 
-## Suggested repo layout
+## Costs
 
-```
-app/            # Expo Router screens
-src/api/        # GraphQL documents + generated types
-src/components/ # shared UI
-src/features/   # lists, search, profile, airing, ...
-src/lib/        # helpers (score formats, dates, storage)
-docs/           # design, decisions (ADRs), release notes
-```
-
-## Tracking progress
-
-Each phase becomes a GitHub milestone, and each step becomes an issue. The full features list is in [FEATURES.md](FEATURES.md). Tick the ✅ items in this file as they land.
+| Item | Cost |
+|------|------|
+| AniList API | Free (non-commercial) |
+| Google Play | $25 once |
+| Notifications (local / FCM) | Free |
+| Server | None needed at first |
+| App Store (later) | $99/year |

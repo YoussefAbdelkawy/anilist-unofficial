@@ -1,24 +1,25 @@
-# AniList Unofficial
+# Episode alerts for AniList (working title)
 
-An unofficial, open-source client for [AniList](https://anilist.co): browse anime and manga, track your lists, and never miss an episode.
+A free Android app that tells you when new anime episodes drop, **your way**: every episode, every N episodes so you can binge, only when the season ends, or off. Log in with AniList and your Watching list is already there. Includes an AniChart-style seasonal chart.
 
-> Not affiliated with or endorsed by AniList.
+> Unofficial. Not affiliated with or endorsed by AniList. Data from the [AniList API](https://docs.anilist.co).
 
 ## Status
 
 Planning. See **[PLAN.md](PLAN.md)** for the phased roadmap with steps, and **[FEATURES.md](FEATURES.md)** for every planned feature.
 
-## Roadmap at a glance
+## Roadmap
 
-- [ ] **Phase 0** — Foundations (repo, tooling, API access, design)
-- [ ] **Phase 1** — Read-only browsing MVP (discover, search, media details)
-- [ ] **Phase 2** — Login with AniList & list tracking
-- [ ] **Phase 3** — Profiles, stats, activity feed
-- [ ] **Phase 4** — Airing calendar & notifications
-- [ ] **Phase 5** — Polish, performance & offline
-- [ ] **Phase 6** — Beta & v1.0 release
-- [ ] **Phase 7** — Post-launch features
+- [ ] **Phase 0** — Setup (Kotlin + Compose project, CI)
+- [ ] **Phase 1** — First AniList query: next episode for 3 shows
+- [ ] **Phase 2** — Log in with AniList + Watching list with countdowns
+- [ ] **Phase 3** — Notifications for every episode
+- [ ] **Phase 4** — Notification modes: every N, season end, off
+- [ ] **Phase 5** — Seasonal chart
+- [ ] **Phase 6** — Polish
+- [ ] **Phase 7** — Publish on Google Play
+- [ ] **Phase 8** — Later: iOS, server push, extras
 
-## Planned stack
+## Stack
 
-Expo (React Native) + TypeScript, GraphQL against the [AniList API v2](https://docs.anilist.co).
+Kotlin, Jetpack Compose, Apollo Kotlin (GraphQL), Room, WorkManager, Hilt.

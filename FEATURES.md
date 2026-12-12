@@ -1,139 +1,79 @@
 # Features list
 
-Every feature planned for AniList Unofficial, grouped by area. The **Phase** column says when it lands (see [PLAN.md](PLAN.md)). **Must** = needed for v1.0, **Nice** = stretch or post-launch.
+Every feature agreed in the planning chat, plus the supporting pieces needed to ship. **Phase** refers to [PLAN.md](PLAN.md). **Core** = agreed in the chat, **Support** = needed to make it work, **Later** = after v1.0.
 
-## 1. Discover & browse
+## 1. AniList account
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 1.1 | Home screen with anime and manga tabs | 1 | Must |
-| 1.2 | Trending now | 1 | Must |
-| 1.3 | Popular this season | 1 | Must |
-| 1.4 | Upcoming next season | 1 | Must |
-| 1.5 | All-time popular / top rated | 1 | Must |
-| 1.6 | Seasonal browser (pick any year + season) | 1 | Nice |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 1.1 | Log in with AniList | 2 | Core |
+| 1.2 | Pull your Watching list automatically | 2 | Core |
+| 1.3 | Pull your Planning list | 2 | Core |
+| 1.4 | Use your AniList progress (episodes watched) | 2 | Core |
+| 1.5 | Secure token storage, log out, re-login after 1 year | 2 | Support |
 
-## 2. Search
+## 2. Episode tracking
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 2.1 | Text search for anime, manga, characters, staff, studios, users | 1 | Must |
-| 2.2 | Filters: format, genre, tags, year, season, status, score, country | 1 | Must |
-| 2.3 | Sort options (popularity, score, trending, newest) | 1 | Must |
-| 2.4 | Infinite scroll results | 1 | Must |
-| 2.5 | Recent searches | 1 | Nice |
-| 2.6 | Saved filter presets | 7 | Nice |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 2.1 | Next episode number and air date for each show | 1 | Core |
+| 2.2 | Live countdown to the next episode | 1 | Core |
+| 2.3 | "My shows" list sorted by soonest episode | 2 | Support |
+| 2.4 | Works offline from a local cache | 2 | Support |
 
-## 3. Media details
+## 3. Notifications (the main feature)
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 3.1 | Cover, banner, title (romaji / English / native) | 1 | Must |
-| 3.2 | Synopsis with spoiler handling | 1 | Must |
-| 3.3 | Score, popularity, rankings | 1 | Must |
-| 3.4 | Genres and tags (spoiler tags hidden by default) | 1 | Must |
-| 3.5 | Episodes / chapters / volumes, duration, airing status | 1 | Must |
-| 3.6 | Studios and producers | 1 | Must |
-| 3.7 | Relations (sequels, prequels, adaptations) | 1 | Must |
-| 3.8 | Recommendations | 1 | Must |
-| 3.9 | Characters and staff with voice actors | 1 | Must |
-| 3.10 | Trailer link and streaming / external links | 1 | Nice |
-| 3.11 | Score distribution and status chart | 3 | Nice |
-| 3.12 | Reviews (read) | 3 | Nice |
-| 3.13 | Next episode countdown | 4 | Must |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 3.1 | Hourly background check, no server needed | 3 | Core |
+| 3.2 | Notify on every new episode | 3 | Core |
+| 3.3 | Pick a notification mode for each show | 4 | Core |
+| 3.4 | **Every N episodes** (binge mode, the new idea) | 4 | Core |
+| 3.5 | Season finished | 4 | Core |
+| 3.6 | Off | 4 | Core |
+| 3.7 | Progress-aware: "You're N episodes behind" | 4 | Core (optional) |
+| 3.8 | Default mode for new shows | 4 | Support |
+| 3.9 | Tap notification to open the show | 3 | Support |
+| 3.10 | Quiet hours | 6 | Support |
 
-## 4. Characters, staff & studios
+## 4. Seasonal chart (AniChart-style)
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 4.1 | Character page (bio, appearances, voice actors) | 1 | Must |
-| 4.2 | Staff page (bio, roles, characters voiced) | 1 | Must |
-| 4.3 | Studio page (works list) | 1 | Nice |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 4.1 | Grid of this season's anime with countdowns | 5 | Core |
+| 4.2 | Switch season and year | 5 | Core |
+| 4.3 | Filter by format and genre; hide adult content | 5 | Support |
+| 4.4 | Add a show to Watching/Planning from the chart | 5 | Core |
+| 4.5 | Set a show's notification mode from the chart | 5 | Core |
+| 4.6 | Show details page | 5 | Support |
 
-## 5. Account & login
+## 5. App basics
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 5.1 | Log in with AniList (OAuth) | 2 | Must |
-| 5.2 | Secure token storage and log out | 2 | Must |
-| 5.3 | Respect user settings (title language, score format, adult content) | 2 | Must |
-| 5.4 | Multiple accounts | 7 | Nice |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 5.1 | Settings screen | 6 | Support |
+| 5.2 | Light/dark/system theme, Material You | 6 | Support |
+| 5.3 | First-run onboarding | 6 | Support |
+| 5.4 | Rate-limit friendly (batched queries, caching, back-off) | 1–6 | Support |
+| 5.5 | Accessibility | 6 | Support |
+| 5.6 | Arabic + right-to-left | 6 | Later |
+| 5.7 | Free, no ads, no payments | all | Core |
 
-## 6. List tracking
+## 6. Publishing
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 6.1 | View lists: Watching/Reading, Planning, Completed, Paused, Dropped, Repeating | 2 | Must |
-| 6.2 | Custom lists | 2 | Must |
-| 6.3 | One-tap +1 episode/chapter | 2 | Must |
-| 6.4 | Full entry editor (status, score, progress, dates, rewatches, notes, private) | 2 | Must |
-| 6.5 | Add / remove from list on the media page | 2 | Must |
-| 6.6 | Sort and filter lists | 2 | Must |
-| 6.7 | List and grid view toggle | 2 | Must |
-| 6.8 | Optimistic updates with rollback | 2 | Must |
-| 6.9 | Auto-complete status when last episode is reached | 2 | Nice |
-| 6.10 | Offline edits that sync later | 5 | Must |
-| 6.11 | List export / backup | 7 | Nice |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 6.1 | Own name + "for AniList" | 7 | Core |
+| 6.2 | "Unofficial" disclaimer and privacy policy | 7 | Core |
+| 6.3 | Google Play release | 7 | Core |
 
-## 7. Profile & stats
+## 7. Later ideas
 
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 7.1 | Profile: avatar, banner, bio (markdown) | 3 | Must |
-| 7.2 | Favourites (anime, manga, characters, staff, studios) | 3 | Must |
-| 7.3 | Toggle favourite from any page | 3 | Must |
-| 7.4 | Stats: watch time, genres, scores, formats, charts | 3 | Must |
-| 7.5 | View other users' profiles and lists | 3 | Must |
-
-## 8. Social
-
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 8.1 | Activity feed (following / global) | 3 | Must |
-| 8.2 | Like and reply to activities | 3 | Must |
-| 8.3 | Post a text status | 3 | Must |
-| 8.4 | Follow / unfollow users | 3 | Must |
-| 8.5 | Recommendation voting | 3 | Nice |
-| 8.6 | Forum threads (read and reply) | 7 | Nice |
-
-## 9. Airing & notifications
-
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 9.1 | Weekly airing calendar in local time | 4 | Must |
-| 9.2 | Calendar filter: "on my list" vs everything | 4 | Must |
-| 9.3 | AniList notifications inbox with unread badge | 4 | Must |
-| 9.4 | Local push reminders for new episodes | 4 | Must |
-| 9.5 | Reminder settings per show / globally | 4 | Must |
-| 9.6 | "Airing today" home screen widget | 5 | Nice |
-
-## 10. Settings, look & feel
-
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 10.1 | Light / dark / AMOLED themes | 5 | Must |
-| 10.2 | Accent colour (optionally from AniList profile colour) | 5 | Nice |
-| 10.3 | Adult content toggle (off by default) | 1 | Must |
-| 10.4 | Accessibility: screen reader labels, contrast, dynamic text | 5 | Must |
-| 10.5 | Localisation, with Arabic + RTL | 5 | Nice |
-| 10.6 | Opt-in crash reporting | 5 | Must |
-
-## 11. Performance & reliability
-
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 11.1 | Persisted cache, offline lists and recent pages | 5 | Must |
-| 11.2 | Image caching | 5 | Must |
-| 11.3 | Smooth large lists (1,000+ entries) | 5 | Must |
-| 11.4 | Rate-limit handling and back-off | 1 | Must |
-
-## 12. Platforms
-
-| # | Feature | Phase | Priority |
-|---|---------|-------|----------|
-| 12.1 | Android | 6 | Must |
-| 12.2 | iOS | 6 | Nice |
-| 12.3 | Tablet / foldable layouts | 7 | Nice |
-| 12.4 | Web build | 7 | Nice |
-| 12.5 | Desktop app | 7 | Nice |
-| 12.6 | Watch / wear companions | 7 | Nice |
+| # | Feature | Phase | Type |
+|---|---------|-------|------|
+| 7.1 | Server push (FCM) instead of each phone checking | 8 | Later |
+| 7.2 | iOS app | 8 | Later |
+| 7.3 | "Airing today" widget | 8 | Later |
+| 7.4 | Mark episode watched from the notification | 8 | Later |
+| 7.5 | Manga chapter alerts | 8 | Later |
+| 7.6 | Telegram / Discord alerts | 8 | Later |
