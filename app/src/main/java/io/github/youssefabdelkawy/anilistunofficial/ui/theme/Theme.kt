@@ -15,10 +15,7 @@ private val Accent = Color(0xFF3DB4F2)
 
 /** Light/dark theme that uses Material You colours on Android 12+. */
 @Composable
-fun EpisodeAlertsTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun EpisodeAlertsTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colorScheme =
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
