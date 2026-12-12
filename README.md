@@ -6,7 +6,7 @@ An unofficial, open-source client for [AniList](https://anilist.co): browse anim
 
 ## Status
 
-Planning. See **[PLAN.md](PLAN.md)** for the full phased roadmap.
+Planning. See **[PLAN.md](PLAN.md)** for the phased roadmap with steps, and **[FEATURES.md](FEATURES.md)** for every planned feature.
 
 ## Roadmap at a glance
 

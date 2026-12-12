@@ -40,14 +40,18 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** everything needed so feature work can start without friction.
 
-**Work**
-- Create the repo structure, licence (MIT suggested), README, contributing guide.
-- Scaffold the Expo + TypeScript app with ESLint, Prettier, and strict TS.
-- Set up GraphQL client + codegen against `https://graphql.anilist.co`.
-- Register an API client at AniList developer settings (needed for OAuth in Phase 2).
-- Set up CI (GitHub Actions): lint, type-check, unit tests on every PR.
-- Pick a navigation library (Expo Router) and state approach (GraphQL cache + small Zustand store).
-- Rough design: colour palette, typography, 5–6 key screen wireframes (Home, Search, Media detail, List, Profile).
+**Steps**
+1. Add licence (MIT), `CONTRIBUTING.md`, issue and PR templates.
+2. Scaffold the app: `npx create-expo-app` with TypeScript and Expo Router.
+3. Add ESLint, Prettier and strict `tsconfig`; add a `pre-commit` hook.
+4. Add the GraphQL client (urql or Apollo) pointing at `https://graphql.anilist.co`.
+5. Set up GraphQL Code Generator; write one test query (trending anime) and generate types.
+6. Show that query's results on a placeholder home screen.
+7. Add Jest + React Native Testing Library with one passing test.
+8. Add GitHub Actions: lint, type-check, test on every PR.
+9. Register an API client in AniList developer settings and store the client id in app config.
+10. Draw wireframes for Home, Search, Media detail, List, Profile; pick colours and fonts; commit to `docs/design`.
+11. Create GitHub milestones for Phases 1–6 and open issues from [FEATURES.md](FEATURES.md).
 
 **Accomplishments / milestone**
 - ✅ App runs on an Android device/emulator and shows a "hello AniList" screen with live data from one query.
@@ -60,13 +64,20 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** a useful app with no login required.
 
-**Work**
-- **Home / Discover:** trending now, popular this season, upcoming next season, all-time popular (anime and manga tabs).
-- **Search:** text search with filters (format, genre, year, season, status, score), infinite scroll.
-- **Media detail page:** cover/banner, synopsis, score, genres, tags, episodes/chapters, studios, airing status, relations, recommendations, characters and staff.
-- **Character and staff pages** (basic).
-- Spoiler tag handling and adult-content filter (off by default).
-- Error, empty and loading states; retry and `429` back-off.
+**Steps**
+1. Build the app shell: bottom tabs (Home, Search, Lists, Profile) with placeholder screens.
+2. Build shared UI: media card, horizontal carousel, grid, loading skeleton, error and empty states.
+3. Add a network wrapper that handles errors, retries and `429` back-off.
+4. Home: write queries for trending, popular this season, upcoming, all-time popular; add anime/manga tabs.
+5. Search: text input with debounce, results list with infinite scroll.
+6. Search: filters sheet (format, genre, tags, year, season, status, score, country) and sort options.
+7. Media detail: header (cover, banner, titles), synopsis with spoiler handling, score and rankings.
+8. Media detail: info section (episodes/chapters, studios, status), genres and tags.
+9. Media detail: relations, recommendations, characters and staff carousels.
+10. Character and staff pages; studio page if time allows.
+11. Adult content filter (off by default).
+12. Write tests for query hooks and formatters; fix bugs.
+13. Make an internal Android build and share with 2–3 testers.
 
 **Accomplishments / milestone**
 - ✅ A user can find any anime or manga and read its full details.
@@ -79,14 +90,18 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** the core reason people use an AniList client: tracking.
 
-**Work**
-- **Login with AniList** via OAuth (implicit grant / PIN flow for mobile), token stored in secure storage, logout.
-- **My lists:** Watching/Reading, Planning, Completed, Paused, Dropped, Repeating, plus custom lists.
-- **Quick progress update:** +1 episode/chapter from the list in one tap.
-- **Full list editor:** status, score (respecting the user's score format), progress, start/finish dates, rewatches, notes, private flag.
-- Add/remove from list on the media detail page.
-- Sort and filter lists; list/grid view toggle.
-- Optimistic updates with rollback on failure.
+**Steps**
+1. Implement the AniList OAuth flow (implicit grant) with `expo-auth-session`.
+2. Store the token in `expo-secure-store`; attach it to GraphQL requests; add log out.
+3. Fetch the viewer: name, avatar, title language, score format, adult setting; apply them app-wide.
+4. Lists screen: tabs per status plus custom lists, using `MediaListCollection`.
+5. Add sort, filter and list/grid toggle.
+6. One-tap +1 progress with optimistic update and rollback.
+7. Full entry editor sheet: status, score (in the user's format), progress, dates, rewatches, notes, private.
+8. Add / edit / remove buttons on the media detail page.
+9. Auto-mark Completed when the last episode/chapter is reached (optional prompt).
+10. Tests for mutations and score-format conversion.
+11. Check edits show up correctly on anilist.co; internal build to testers.
 
 **Accomplishments / milestone**
 - ✅ A logged-in user can manage their whole AniList library from the app, and changes appear on anilist.co.
@@ -99,13 +114,17 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** the community side of AniList.
 
-**Work**
-- **Profile page:** avatar, banner, bio (markdown rendering), stats overview, favourites.
-- **Stats:** watch time, genres, scores distribution, formats (charts).
-- **Activity feed:** following / global feeds, text and list activities, likes, replies, posting a text status.
-- **Follow / unfollow** users; view other users' profiles and lists.
-- **Favourites:** toggle favourite on media, characters, staff, studios.
-- **Reviews** (read) and recommendations voting (stretch).
+**Steps**
+1. Profile header: avatar, banner, bio with markdown rendering.
+2. Favourites section and favourite toggle on media, character, staff, studio pages.
+3. Stats screen: watch time, genres, scores, formats with charts.
+4. View other users: profile page, their lists, follow / unfollow.
+5. Activity feed: following and global tabs, text and list activities.
+6. Likes and replies on activities.
+7. Post a text status.
+8. Score distribution chart and reviews on media pages.
+9. Recommendation voting (stretch).
+10. Tests and an internal build.
 
 **Accomplishments / milestone**
 - ✅ Profile and stats screen matches the depth of the website's profile.
@@ -117,12 +136,16 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** never miss an episode.
 
-**Work**
-- **Airing calendar:** weekly schedule, filtered to "on my list" or everything, in the user's local time zone.
-- **Countdown** to the next episode on detail and list screens.
-- **AniList notifications** inbox (airing, follows, likes, replies), with unread badge.
-- **Local push reminders** for new episodes of shows the user is watching (background fetch, no server needed).
-- Settings to control which reminders fire.
+**Steps**
+1. Airing schedule query for the current week; convert times to local time zone.
+2. Calendar screen with day tabs; filter "on my list" vs everything.
+3. Next-episode countdown on media detail and list entries.
+4. Notifications inbox from AniList, with unread badge on the tab.
+5. Mark notifications as read.
+6. Set up `expo-notifications` and permission prompt.
+7. Background task that checks the schedule and schedules local reminders for shows the user is watching.
+8. Reminder settings: global on/off and per-show.
+9. Test reminders on a real device across time zones.
 
 **Accomplishments / milestone**
 - ✅ Users get a reminder on their phone when an episode of a show they watch airs.
@@ -134,14 +157,16 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** make it feel like a finished product.
 
-**Work**
-- Persisted GraphQL cache; lists and recently viewed media work offline; queued list edits sync when back online.
-- Image caching and list virtualisation for big libraries (1,000+ entries).
-- Theming: light/dark/AMOLED, accent colour (optionally from AniList profile colour).
-- Accessibility pass: screen reader labels, contrast, dynamic font size.
-- Localisation scaffolding (English first; Arabic with RTL as a stretch).
-- Crash and error reporting (Sentry or similar, opt-in).
-- Home screen widget for "airing today" (stretch).
+**Steps**
+1. Persist the GraphQL cache to storage; open lists and recent pages offline.
+2. Queue list edits made offline and sync when back online.
+3. Switch to fast image caching (`expo-image`) and virtualised lists (FlashList).
+4. Profile a 1,000+ entry list on a mid-range phone and fix slow spots.
+5. Themes: light, dark, AMOLED; accent colour.
+6. Accessibility pass: labels, contrast, dynamic text size.
+7. Localisation setup; Arabic with RTL as stretch.
+8. Opt-in crash reporting.
+9. "Airing today" widget (stretch).
 
 **Accomplishments / milestone**
 - ✅ App opens to the user's list in under 2 seconds on a mid-range Android phone.
@@ -154,12 +179,15 @@ A full, phased plan for building an unofficial AniList client: browse and search
 
 **Goal:** get it into people's hands.
 
-**Work**
-- Closed beta (Google Play internal testing / TestFlight), feedback form.
-- Fix top bugs from beta; end-to-end tests for login, list edit, search (Maestro or Detox).
-- Store assets: icon, screenshots, description with clear "unofficial, not affiliated with AniList" disclaimer, privacy policy page.
-- Release builds via EAS Build; versioning and changelog.
-- Publish on Google Play (and/or GitHub Releases / F-Droid); App Store after.
+**Steps**
+1. Set up EAS Build and versioning; write a changelog.
+2. Closed beta on Google Play internal testing (TestFlight for iOS if ready); add a feedback form.
+3. Add end-to-end tests (Maestro) for login, list edit and search.
+4. Fix the top bugs from beta.
+5. Make store assets: icon, screenshots, description with the "unofficial" disclaimer.
+6. Publish a privacy policy page.
+7. Release v1.0 on Google Play and GitHub Releases; App Store after.
+8. Document the release process in `docs/release.md`.
 
 **Accomplishments / milestone**
 - ✅ v1.0 public on at least one store.
@@ -169,6 +197,11 @@ A full, phased plan for building an unofficial AniList client: browse and search
 ---
 
 ## Phase 7 — Post-launch (ongoing)
+
+**Steps** (repeat each cycle)
+1. Collect feedback from store reviews and GitHub issues.
+2. Pick the next features from the list below and [FEATURES.md](FEATURES.md).
+3. Build, test, release, and update the changelog.
 
 Ideas to pick from based on feedback:
 - Forum/threads reading and replying.
@@ -204,4 +237,4 @@ docs/           # design, decisions (ADRs), release notes
 
 ## Tracking progress
 
-Each phase becomes a GitHub milestone, and each bullet under "Work" becomes an issue. Tick the ✅ items in this file as they land.
+Each phase becomes a GitHub milestone, and each step becomes an issue. The full features list is in [FEATURES.md](FEATURES.md). Tick the ✅ items in this file as they land.
