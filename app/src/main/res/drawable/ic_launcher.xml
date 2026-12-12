@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder icon: a bell. Replace before publishing (Phase 7). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#3DB4F2"
+        android:pathData="M0,0h24v24h-24z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,20.5c0.83,0 1.5,-0.67 1.5,-1.5h-3c0,0.83 0.67,1.5 1.5,1.5zM17,15.5v-4c0,-2.46 -1.31,-4.5 -3.75,-5.08V6c0,-0.69 -0.56,-1.25 -1.25,-1.25S10.75,5.31 10.75,6v0.42C8.31,7 7,9.03 7,11.5v4l-1.5,1.5v0.75h13V17L17,15.5z" />
+</vector>

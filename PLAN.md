@@ -49,7 +49,7 @@ Phases 1–3 already give you an app you can use every day.
 5. Set up the folders: `data/` (API, database), `domain/` (notification logic), `ui/` (screens).
 6. Add ktlint/detekt and one unit test.
 7. Add GitHub Actions: build, lint and unit tests on every push.
-8. Create an app entry at anilist.co/settings/developer (free, self-serve, about two minutes): name + redirect URI like `bingebell://auth`. Save the client ID in `local.properties`, not in git. This is only for the login button in Phase 2.
+8. Create an app entry at anilist.co/settings/developer (free, self-serve, about two minutes): name + redirect URI `anilistunofficial://auth`. Save the client ID in `local.properties`, not in git. This is only for the login button in Phase 2.
 
 **Done when**
 - ✅ The app builds and runs on a phone or emulator.
@@ -77,7 +77,7 @@ Phases 1–3 already give you an app you can use every day.
 
 **Steps**
 1. Add a "Log in with AniList" button that opens AniList's login page (implicit grant) in a Custom Tab.
-2. Catch the redirect (`bingebell://auth#access_token=...`) and save the token in EncryptedSharedPreferences.
+2. Catch the redirect (`anilistunofficial://auth#access_token=...`) and save the token in EncryptedSharedPreferences.
 3. Send the token with every API request; add log out.
 4. Get the logged-in user (`Viewer`): name, avatar, title language preference.
 5. Fetch the user's **Watching** and **Planning** lists (`MediaListCollection`), including progress.
