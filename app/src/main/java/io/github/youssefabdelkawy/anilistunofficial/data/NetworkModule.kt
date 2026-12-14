@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.youssefabdelkawy.anilistunofficial.data.auth.AuthInterceptor
 import javax.inject.Singleton
 
 @Module
@@ -12,5 +13,8 @@ import javax.inject.Singleton
 object NetworkModule {
     @Provides
     @Singleton
-    fun provideApolloClient(): ApolloClient = ApolloClient.Builder().serverUrl(AniList.API_URL).build()
+    fun provideApolloClient(authInterceptor: AuthInterceptor): ApolloClient = ApolloClient.Builder()
+        .serverUrl(AniList.API_URL)
+        .addHttpInterceptor(authInterceptor)
+        .build()
 }

@@ -4,7 +4,9 @@ import com.apollographql.apollo.ApolloClient
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
+import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 import io.github.youssefabdelkawy.anilistunofficial.graphql.NextEpisodeQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaStatus
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -12,7 +14,10 @@ import javax.inject.Singleton
 /** Thrown when AniList has no anime with the given id. */
 class ShowNotFoundException(showId: Int) : Exception("No anime with id $showId on AniList")
 
-/** Reads show data from AniList. Needs no login. */
+/** Thrown when AniList answers without a logged-in user, which means the token was not accepted. */
+class NotLoggedInException : Exception("AniList didn't recognise the login")
+
+/** Reads data from AniList. Requests carry the user's token when logged in (see AuthInterceptor). */
 @Singleton
 class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
     /**
@@ -34,6 +39,12 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
                 NextEpisode(number = it.episode, airingAtEpochSeconds = it.airingAt.toLong())
             }
         )
+    }
+
+    /** Gets the logged-in user's name and avatar. */
+    suspend fun getViewer(): Viewer {
+        val viewer = apollo.query(ViewerQuery()).execute().dataOrThrow().Viewer ?: throw NotLoggedInException()
+        return Viewer(id = viewer.id, name = viewer.name, avatarUrl = viewer.avatar?.medium)
     }
 }
 
