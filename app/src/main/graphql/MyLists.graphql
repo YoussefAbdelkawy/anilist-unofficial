@@ -1,0 +1,27 @@
+# The user's Watching (CURRENT, plus REPEATING for rewatches) and Planning anime, with progress.
+# title.userPreferred follows the title language the user picked on AniList, because requests carry their token.
+query MyLists($userId: Int!) {
+  MediaListCollection(userId: $userId, type: ANIME, status_in: [CURRENT, REPEATING, PLANNING]) {
+    lists {
+      entries {
+        status
+        progress
+        media {
+          id
+          title {
+            userPreferred
+          }
+          coverImage {
+            large
+          }
+          episodes
+          status
+          nextAiringEpisode {
+            episode
+            airingAt
+          }
+        }
+      }
+    }
+  }
+}
