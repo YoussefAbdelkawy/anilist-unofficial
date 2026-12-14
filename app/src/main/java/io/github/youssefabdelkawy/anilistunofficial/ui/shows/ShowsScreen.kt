@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import coil.compose.AsyncImage
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
+import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 import kotlinx.coroutines.delay
@@ -42,14 +44,24 @@ import kotlinx.coroutines.delay
 @Composable
 fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltViewModel()) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
-    ShowsList(rows = rows, onRefresh = viewModel::refresh, onRetry = viewModel::retry, modifier = modifier)
+    val viewer by viewModel.viewer.collectAsStateWithLifecycle()
+    ShowsList(
+        viewer = viewer,
+        rows = rows,
+        onRefresh = viewModel::refresh,
+        onRetry = viewModel::retry,
+        onLogOut = viewModel::logOut,
+        modifier = modifier
+    )
 }
 
 @Composable
 private fun ShowsList(
+    viewer: Viewer?,
     rows: List<ShowRow>,
     onRefresh: () -> Unit,
     onRetry: (Int) -> Unit,
+    onLogOut: () -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
@@ -58,6 +70,7 @@ private fun ShowsList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item { ViewerHeader(viewer, onLogOut) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -75,6 +88,32 @@ private fun ShowsList(
                 is ShowRow.Failed -> FailedRow(row.message, onRetry = { onRetry(row.showId) })
             }
         }
+    }
+}
+
+/** Who is logged in, with a button to log out. */
+@Composable
+private fun ViewerHeader(viewer: Viewer?, onLogOut: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AsyncImage(
+            model = viewer?.avatarUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            viewer?.name ?: "",
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onLogOut) { Text("Log out") }
     }
 }
 
@@ -161,6 +200,7 @@ private fun ShowsListPreview() {
     val now = 1_800_000_000L
     EpisodeAlertsTheme {
         ShowsList(
+            viewer = Viewer(id = 1, name = "Viewer", avatarUrl = null),
             rows =
             listOf(
                 ShowRow.Loaded(
@@ -179,6 +219,7 @@ private fun ShowsListPreview() {
             ),
             onRefresh = {},
             onRetry = {},
+            onLogOut = {},
             nowEpochSeconds = now
         )
     }

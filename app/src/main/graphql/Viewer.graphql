@@ -1,0 +1,10 @@
+# The logged-in user. Only works with a token.
+query Viewer {
+  Viewer {
+    id
+    name
+    avatar {
+      medium
+    }
+  }
+}
