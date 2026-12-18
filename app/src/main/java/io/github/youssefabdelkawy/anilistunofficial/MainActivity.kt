@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.youssefabdelkawy.anilistunofficial.data.AniList
 import io.github.youssefabdelkawy.anilistunofficial.data.auth.AuthRepository
+import io.github.youssefabdelkawy.anilistunofficial.ui.AskForNotificationPermission
 import io.github.youssefabdelkawy.anilistunofficial.ui.login.LoginScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.shows.ShowsScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
                     val authState by auth.state.collectAsStateWithLifecycle()
                     if (authState.isLoggedIn) {
+                        AskForNotificationPermission()
                         ShowsScreen(Modifier.padding(padding))
                     } else {
                         val loginUrl = auth.loginUrl()
