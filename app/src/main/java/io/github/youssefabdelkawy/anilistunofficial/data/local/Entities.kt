@@ -27,6 +27,14 @@ data class ListEntryEntity(
 @Entity(tableName = "viewer")
 data class ViewerEntity(@PrimaryKey val id: Int, val name: String, val avatarUrl: String?)
 
+/** The newest episode of a show that the user was already notified about, so it isn't sent twice. */
+@Entity(tableName = "notified_episodes")
+data class NotifiedEpisodeEntity(@PrimaryKey val mediaId: Int, val episode: Int)
+
+/** When the background check last finished. The table only ever has one row, with id 0. */
+@Entity(tableName = "check_state")
+data class CheckStateEntity(@PrimaryKey val id: Int = 0, val lastCheckedAtEpochSeconds: Long)
+
 fun ListEntry.toEntity() = ListEntryEntity(
     mediaId = show.id,
     list = list.name,

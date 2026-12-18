@@ -1,0 +1,19 @@
+# Episodes of the given shows that aired in a time window, oldest first. One request covers up to 50 episodes;
+# use page for more. Times are Unix seconds.
+query AiredEpisodes($mediaIds: [Int!]!, $after: Int!, $until: Int!, $page: Int!) {
+  Page(page: $page, perPage: 50) {
+    pageInfo {
+      hasNextPage
+    }
+    airingSchedules(mediaId_in: $mediaIds, airingAt_greater: $after, airingAt_lesser: $until, sort: TIME) {
+      mediaId
+      episode
+      airingAt
+      media {
+        title {
+          userPreferred
+        }
+      }
+    }
+  }
+}

@@ -1,12 +1,14 @@
 package io.github.youssefabdelkawy.anilistunofficial.data
 
 import com.apollographql.apollo.ApolloClient
+import io.github.youssefabdelkawy.anilistunofficial.domain.AiredEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
+import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaListStatus
@@ -59,6 +61,45 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
             }
             // A show in one of the user's custom lists shows up there as well as in its status list.
             .distinctBy { it.show.id }
+    }
+
+    /**
+     * Gets the episodes of [mediaIds] that aired after [afterEpochSeconds] and up to [untilEpochSeconds],
+     * oldest first. All shows go in one request; more pages are fetched only if over 50 episodes aired.
+     */
+    suspend fun getAiredEpisodes(
+        mediaIds: List<Int>,
+        afterEpochSeconds: Long,
+        untilEpochSeconds: Long
+    ): List<AiredEpisode> {
+        if (mediaIds.isEmpty()) return emptyList()
+        val episodes = mutableListOf<AiredEpisode>()
+        var page = 1
+        do {
+            val query =
+                AiredEpisodesQuery(
+                    mediaIds = mediaIds,
+                    after = afterEpochSeconds.toInt(),
+                    until = untilEpochSeconds.toInt(),
+                    page = page
+                )
+            val result = apollo.query(query).execute().dataOrThrow().Page
+            result?.airingSchedules.orEmpty().filterNotNull().mapTo(episodes) {
+                AiredEpisode(
+                    mediaId = it.mediaId,
+                    title = it.media?.title?.userPreferred ?: "Untitled",
+                    episode = it.episode,
+                    airingAtEpochSeconds = it.airingAt.toLong()
+                )
+            }
+            page++
+        } while (result?.pageInfo?.hasNextPage == true && page <= MAX_AIRED_PAGES)
+        return episodes
+    }
+
+    private companion object {
+        /** A safety cap on requests per check. 5 pages is 250 episodes, far more than an hour or two brings. */
+        const val MAX_AIRED_PAGES = 5
     }
 }
 
