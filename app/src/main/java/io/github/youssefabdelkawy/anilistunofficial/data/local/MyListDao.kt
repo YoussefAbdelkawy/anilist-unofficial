@@ -28,12 +28,16 @@ abstract class MyListDao {
         insertEntries(entries)
     }
 
-    /** Forgets everything about the user on log out, including which episodes they were notified about. */
+    /**
+     * Forgets the user's lists on log out, along with what the background check knew about them.
+     * The alert mode of each show is kept, so logging back in (the login expires after a year) doesn't
+     * lose it.
+     */
     @Transaction
     open suspend fun clear() {
         deleteViewer()
         deleteEntries()
-        deleteNotifiedEpisodes()
+        deleteAlertProgress()
         deleteCheckState()
     }
 
@@ -49,8 +53,8 @@ abstract class MyListDao {
     @Query("DELETE FROM viewer")
     abstract suspend fun deleteViewer()
 
-    @Query("DELETE FROM notified_episodes")
-    abstract suspend fun deleteNotifiedEpisodes()
+    @Query("DELETE FROM alert_progress")
+    abstract suspend fun deleteAlertProgress()
 
     @Query("DELETE FROM check_state")
     abstract suspend fun deleteCheckState()

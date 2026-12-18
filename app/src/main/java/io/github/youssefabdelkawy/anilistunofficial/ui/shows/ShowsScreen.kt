@@ -23,7 +23,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,11 +38,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
+import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.domain.progressLine
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
@@ -48,7 +54,13 @@ import kotlinx.coroutines.delay
 @Composable
 fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ShowsList(state = state, onRefresh = viewModel::refresh, onLogOut = viewModel::logOut, modifier = modifier)
+    ShowsList(
+        state = state,
+        onRefresh = viewModel::refresh,
+        onLogOut = viewModel::logOut,
+        onAlertChange = viewModel::setAlert,
+        modifier = modifier
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,9 +69,14 @@ private fun ShowsList(
     state: ShowsUiState,
     onRefresh: () -> Unit,
     onLogOut: () -> Unit,
+    onAlertChange: (mediaId: Int, setting: AlertSetting) -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
+    // The show whose alert sheet is open, if any. Kept by id so a refresh doesn't close the sheet.
+    var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val settingOf = { mediaId: Int -> state.alertSettings[mediaId] ?: AlertSetting() }
+
     PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -76,7 +93,7 @@ private fun ShowsList(
                     )
                 }
             }
-            section("Watching", state.watching, nowEpochSeconds)
+            section("Watching", state.watching, nowEpochSeconds, settingOf, onEditAlert = { editingId = it })
             if (state.watching.isEmpty() && !state.isRefreshing && state.errorMessage == null) {
                 item {
                     Text(
@@ -89,13 +106,38 @@ private fun ShowsList(
             if (state.planning.isNotEmpty()) section("Planning", state.planning, nowEpochSeconds)
         }
     }
+
+    // Alerts are only for Watching shows: the hourly check doesn't look at Planning.
+    state.watching.firstOrNull { it.show.id == editingId }?.let { entry ->
+        AlertModeSheet(
+            showTitle = entry.show.title,
+            setting = settingOf(entry.show.id),
+            onChange = { onAlertChange(entry.show.id, it) },
+            onDismiss = { editingId = null }
+        )
+    }
 }
 
-private fun LazyListScope.section(title: String, entries: List<ListEntry>, nowEpochSeconds: Long) {
+/** A list with a heading. Rows get an alert button only when [settingOf] and [onEditAlert] are given. */
+private fun LazyListScope.section(
+    title: String,
+    entries: List<ListEntry>,
+    nowEpochSeconds: Long,
+    settingOf: ((Int) -> AlertSetting)? = null,
+    onEditAlert: ((Int) -> Unit)? = null
+) {
     item(key = "header-$title") {
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
     }
-    items(entries, key = { "${it.list}-${it.show.id}" }) { entry -> EntryRow(entry, nowEpochSeconds) }
+    items(entries, key = { "${it.list}-${it.show.id}" }) { entry ->
+        val alert =
+            if (settingOf != null && onEditAlert != null) {
+                settingOf(entry.show.id) to { onEditAlert(entry.show.id) }
+            } else {
+                null
+            }
+        EntryRow(entry, nowEpochSeconds, alert)
+    }
 }
 
 /** Who is logged in, with a button to log out. */
@@ -136,8 +178,9 @@ private fun rememberNowEpochSeconds(): Long {
     return now
 }
 
+/** One show. [alert] is the show's alert setting and what tapping it does, for Watching shows. */
 @Composable
-private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long) {
+private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long, alert: Pair<AlertSetting, () -> Unit>?) {
     val show = entry.show
     Row(verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(
@@ -171,6 +214,11 @@ private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            alert?.let { (setting, onClick) ->
+                TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Alerts: ${modeLabel(setting)}", style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }
@@ -193,6 +241,7 @@ private fun ShowsListPreview() {
                     ),
                     ListEntry(Show(2, "Finished show", null, 24, AiringStatus.FINISHED, null), MyList.WATCHING, 20)
                 ),
+                alertSettings = mapOf(1 to AlertSetting(NotifyMode.EVERY_N, everyN = 3)),
                 planning =
                 listOf(
                     ListEntry(
@@ -204,6 +253,7 @@ private fun ShowsListPreview() {
             ),
             onRefresh = {},
             onLogOut = {},
+            onAlertChange = { _, _ -> },
             nowEpochSeconds = now
         )
     }
