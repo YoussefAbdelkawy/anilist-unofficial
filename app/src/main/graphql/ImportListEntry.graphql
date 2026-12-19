@@ -1,0 +1,24 @@
+# Saves a show imported from another tracker, with its progress, score (out of 100), dates and notes.
+mutation ImportListEntry(
+  $mediaId: Int!
+  $status: MediaListStatus!
+  $progress: Int!
+  $repeat: Int!
+  $scoreRaw: Int
+  $notes: String
+  $startedAt: FuzzyDateInput
+  $completedAt: FuzzyDateInput
+) {
+  SaveMediaListEntry(
+    mediaId: $mediaId
+    status: $status
+    progress: $progress
+    repeat: $repeat
+    scoreRaw: $scoreRaw
+    notes: $notes
+    startedAt: $startedAt
+    completedAt: $completedAt
+  ) {
+    id
+  }
+}

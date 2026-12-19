@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.youssefabdelkawy.anilistunofficial.data.AlertSettingsRepository
+import io.github.youssefabdelkawy.anilistunofficial.data.BehindReminderStore
 import io.github.youssefabdelkawy.anilistunofficial.data.MyListRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.SeasonRepository
 import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
+import io.github.youssefabdelkawy.anilistunofficial.domain.BehindSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartFilter
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartShow
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
  * Everything the season screen shows. [shows] is the whole season and [visibleShows] what [filter]
  * lets through. [myLists] says which of the user's lists each show is on (by media id), and
  * [saving] which shows are being added right now. [alertSheetFor] is the show whose alert sheet is
- * open. [errorMessage] is set when the last load or add failed.
+ * open, and [behindReminder] the general "you're behind" setting it offers to follow. [errorMessage]
+ * is set when the last load or add failed.
  */
 data class SeasonUiState(
     val season: Season,
@@ -42,6 +45,7 @@ data class SeasonUiState(
     val myLists: Map<Int, MyList> = emptyMap(),
     val alertSettings: Map<Int, AlertSetting> = emptyMap(),
     val defaultAlert: AlertSetting = AlertSetting(),
+    val behindReminder: BehindSetting = BehindSetting(),
     val saving: Set<Int> = emptySet(),
     val alertSheetFor: Int? = null
 ) {
@@ -60,7 +64,8 @@ data class SeasonUiState(
 class SeasonViewModel @Inject constructor(
     private val seasons: SeasonRepository,
     private val myList: MyListRepository,
-    private val alertSettings: AlertSettingsRepository
+    private val alertSettings: AlertSettingsRepository,
+    behindReminder: BehindReminderStore
 ) : ViewModel() {
     private val today = LocalDate.now()
     private val current = Season.of(today.year, today.monthValue)
@@ -71,12 +76,14 @@ class SeasonViewModel @Inject constructor(
             _uiState,
             myList.entries,
             alertSettings.settings,
-            alertSettings.defaultSetting
-        ) { chart, entries, settings, defaultAlert ->
+            alertSettings.defaultSetting,
+            behindReminder.setting
+        ) { chart, entries, settings, defaultAlert, behind ->
             chart.copy(
                 myLists = entries.associate { it.show.id to it.list },
                 alertSettings = settings,
-                defaultAlert = defaultAlert
+                defaultAlert = defaultAlert,
+                behindReminder = behind
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), _uiState.value)
 

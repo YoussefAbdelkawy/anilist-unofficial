@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,6 +20,8 @@ import javax.inject.Singleton
  * everything here was a copy of AniList data or notification bookkeeping, so an older database is simply
  * wiped and filled again on the next refresh. From version 3 on, alert_settings holds the user's own
  * choices: later versions need a real migration so they aren't lost.
+ *
+ * Version 4 added each show's own "you're behind" reminder ([MIGRATION_3_4]).
  */
 @Database(
     entities = [
@@ -27,13 +31,21 @@ import javax.inject.Singleton
         AlertProgressEntity::class,
         CheckStateEntity::class
     ],
-    version = 3
+    version = 4
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun myListDao(): MyListDao
 
     abstract fun episodeAlertDao(): EpisodeAlertDao
 }
+
+/** Adds the per-show "you're behind" column. Existing shows keep following the general setting (null). */
+val MIGRATION_3_4 =
+    object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE alert_settings ADD COLUMN behindThreshold INTEGER")
+        }
+    }
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -42,7 +54,9 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "episode_alerts.db")
-            .fallbackToDestructiveMigration(dropAllTables = true)
+            .addMigrations(MIGRATION_3_4)
+            // Versions 1 and 2 held nothing the user chose, so they're rebuilt from AniList.
+            .fallbackToDestructiveMigrationFrom(true, 1, 2)
             .build()
 
     @Provides
