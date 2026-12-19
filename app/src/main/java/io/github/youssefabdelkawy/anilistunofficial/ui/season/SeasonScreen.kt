@@ -2,6 +2,7 @@ package io.github.youssefabdelkawy.anilistunofficial.ui.season
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,12 +10,19 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +31,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -54,6 +65,9 @@ fun SeasonScreen(modifier: Modifier = Modifier, viewModel: SeasonViewModel = hil
         onNext = viewModel::showNext,
         onCurrent = viewModel::showCurrent,
         onRefresh = viewModel::refresh,
+        onToggleFormat = viewModel::toggleFormat,
+        onGenre = viewModel::setGenre,
+        onClearFilters = viewModel::clearFilters,
         modifier = modifier
     )
 }
@@ -66,11 +80,15 @@ private fun SeasonChart(
     onNext: () -> Unit,
     onCurrent: () -> Unit,
     onRefresh: () -> Unit,
+    onToggleFormat: (String) -> Unit,
+    onGenre: (String?) -> Unit,
+    onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
     Column(modifier.fillMaxSize()) {
         SeasonSwitcher(state, onPrevious, onNext, onCurrent)
+        FilterRow(state, onToggleFormat, onGenre, onClearFilters)
         PullToRefreshBox(isRefreshing = state.isLoading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 160.dp),
@@ -97,7 +115,21 @@ private fun SeasonChart(
                         )
                     }
                 }
-                items(state.shows, key = { it.show.id }) { ShowCard(it, nowEpochSeconds) }
+                if (state.shows.isNotEmpty() && state.visibleShows.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column {
+                            Text(
+                                "No shows in ${state.season.label} match these filters.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = onClearFilters, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                                Text("Clear filters")
+                            }
+                        }
+                    }
+                }
+                items(state.visibleShows, key = { it.show.id }) { ShowCard(it, nowEpochSeconds) }
             }
         }
     }
@@ -126,6 +158,68 @@ private fun SeasonSwitcher(state: SeasonUiState, onPrevious: () -> Unit, onNext:
     if (state.season != state.currentSeason) {
         TextButton(onClick = onCurrent, modifier = Modifier.padding(horizontal = 8.dp)) {
             Text("Back to ${state.currentSeason.label}")
+        }
+    }
+}
+
+/** A genre picker, a chip for each format, and a way to clear both. Scrolls sideways when it doesn't fit. */
+@Composable
+private fun FilterRow(
+    state: SeasonUiState,
+    onToggleFormat: (String) -> Unit,
+    onGenre: (String?) -> Unit,
+    onClearFilters: () -> Unit
+) {
+    if (state.shows.isEmpty() && !state.filter.isActive) return
+    var genreMenuOpen by remember { mutableStateOf(false) }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item(key = "genre") {
+            Box {
+                FilterChip(
+                    selected = state.filter.genre != null,
+                    onClick = { genreMenuOpen = true },
+                    label = { Text(state.filter.genre ?: "Genre") },
+                    trailingIcon = {
+                        Icon(
+                            painterResource(R.drawable.ic_arrow_drop_down),
+                            contentDescription = null,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                        )
+                    }
+                )
+                DropdownMenu(expanded = genreMenuOpen, onDismissRequest = { genreMenuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("All genres") },
+                        onClick = {
+                            onGenre(null)
+                            genreMenuOpen = false
+                        }
+                    )
+                    state.genres.forEach { genre ->
+                        DropdownMenuItem(
+                            text = { Text(genre) },
+                            onClick = {
+                                onGenre(genre)
+                                genreMenuOpen = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        items(state.formats, key = { "format-$it" }) { format ->
+            FilterChip(
+                selected = format in state.filter.formats,
+                onClick = { onToggleFormat(format) },
+                label = { Text(format) }
+            )
+        }
+        if (state.filter.isActive) {
+            item(key = "clear") { TextButton(onClick = onClearFilters) { Text("Clear") } }
         }
     }
 }
@@ -219,6 +313,9 @@ private fun SeasonChartPreview() {
             onNext = {},
             onCurrent = {},
             onRefresh = {},
+            onToggleFormat = {},
+            onGenre = {},
+            onClearFilters = {},
             nowEpochSeconds = now
         )
     }
