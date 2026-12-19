@@ -25,8 +25,46 @@ data class ShowDetails(
     val upcoming: List<NextEpisode>,
     val trailer: Trailer? = null,
     val related: List<RelatedMedia> = emptyList(),
-    val recommendations: List<MediaCard> = emptyList()
+    val recommendations: List<MediaCard> = emptyList(),
+    val characters: List<CastMember> = emptyList(),
+    val staff: List<StaffMember> = emptyList()
 )
+
+/** A character, voice actor or staff member: a name, a picture and their page on AniList. */
+data class Person(val id: Int, val name: String, val imageUrl: String?, val siteUrl: String)
+
+/**
+ * A character and who voices them. [role] is "Main", "Supporting" or "Background". [english] is null
+ * when the show has no English dub (or AniList doesn't list one).
+ */
+data class CastMember(val character: Person, val role: String, val japanese: Person?, val english: Person?)
+
+/** Someone who worked on the show and what they did, such as "Director" or "Original Creator". */
+data class StaffMember(val person: Person, val role: String)
+
+/** AniList's character role as a label. */
+fun characterRoleLabel(role: String?): String = when (role) {
+    "MAIN" -> "Main"
+    "SUPPORTING" -> "Supporting"
+    "BACKGROUND" -> "Background"
+    else -> ""
+}
+
+/**
+ * Staff as AniList lists them, but one card per person: someone credited twice, such as
+ * "Director" and "Storyboard (ep 1)", gets both roles on one card.
+ */
+fun mergeStaffRoles(staff: List<StaffMember>): List<StaffMember> = staff
+    .groupBy { it.person.id }
+    .values
+    .map { credits ->
+        StaffMember(
+            credits.first().person,
+            credits.map {
+                it.role
+            }.filter { it.isNotBlank() }.distinct().joinToString(", ")
+        )
+    }
 
 /**
  * An anime or manga shown as a cover with its title. [isAnime] shows can open on their page in the
