@@ -21,6 +21,10 @@ val aniListClientId: String =
         ?: System.getenv("ANILIST_CLIENT_ID")
         ?: ""
 
+// Release signing comes from environment variables (set by the release workflow).
+// Without them, release builds fall back to the debug key so they still build locally.
+val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")
+
 android {
     namespace = "io.github.youssefabdelkawy.anilistunofficial"
     compileSdk = 36
@@ -29,14 +33,26 @@ android {
         applicationId = "io.github.youssefabdelkawy.anilistunofficial"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME") ?: "0.0.1"
 
         buildConfigField("String", "ANILIST_CLIENT_ID", "\"$aniListClientId\"")
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
