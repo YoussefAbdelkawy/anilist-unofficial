@@ -46,9 +46,12 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 import io.github.youssefabdelkawy.anilistunofficial.domain.behindLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.countdownHeadline
 import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.domain.progressLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.FlipClockSize
+import io.github.youssefabdelkawy.anilistunofficial.ui.FlipCountdown
 import io.github.youssefabdelkawy.anilistunofficial.ui.migration.ImportScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
@@ -241,11 +244,22 @@ private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long, alert: Pair<AlertS
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                nextEpisodeLine(show, nowEpochSeconds),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            val next = show.nextEpisode
+            val headline = countdownHeadline(show, nowEpochSeconds)
+            if (headline != null && next != null) {
+                Text(headline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                FlipCountdown(
+                    next.airingAtEpochSeconds,
+                    size = FlipClockSize.SMALL,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+            } else {
+                Text(
+                    nextEpisodeLine(show, nowEpochSeconds),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             progressLine(entry)?.let {
                 Text(
                     it,

@@ -16,3 +16,15 @@ fun rememberNowEpochSeconds(): Long {
     }
     return now
 }
+
+/** The current time in seconds, updated every second while the screen is shown. For live clocks. */
+@Composable
+fun rememberNowEverySecond(): Long {
+    val now by produceState(initialValue = System.currentTimeMillis() / 1000) {
+        while (true) {
+            delay(1_000 - System.currentTimeMillis() % 1_000)
+            value = System.currentTimeMillis() / 1000
+        }
+    }
+    return now
+}
