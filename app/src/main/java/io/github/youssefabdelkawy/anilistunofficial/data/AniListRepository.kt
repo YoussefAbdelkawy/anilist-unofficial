@@ -1,10 +1,14 @@
 package io.github.youssefabdelkawy.anilistunofficial.data
 
 import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.api.Optional
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiredEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.CastMember
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartShow
+import io.github.youssefabdelkawy.anilistunofficial.domain.ImportDate
+import io.github.youssefabdelkawy.anilistunofficial.domain.ImportMatch
+import io.github.youssefabdelkawy.anilistunofficial.domain.ImportStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MediaCard
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
@@ -31,12 +35,16 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.startDateKey
 import io.github.youssefabdelkawy.anilistunofficial.domain.trailerOf
 import io.github.youssefabdelkawy.anilistunofficial.domain.walkSeasons
 import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.ImportListEntryMutation
+import io.github.youssefabdelkawy.anilistunofficial.graphql.MalIdLookupQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListIdsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SaveListEntryMutation
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonChartQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonLinksQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ShowDetailsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.type.FuzzyDateInput
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaListStatus
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaSeason
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaStatus
@@ -279,6 +287,48 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
         apollo.mutation(SaveListEntryMutation(mediaId = mediaId, status = status)).execute().dataOrThrow()
     }
 
+    /** Gets the id of every anime on any of the user's lists, including Completed, Paused and Dropped. */
+    suspend fun getMyListIds(userId: Int): Set<Int> {
+        val lists =
+            apollo.query(MyListIdsQuery(userId = userId)).execute().dataOrThrow().MediaListCollection?.lists.orEmpty()
+        return lists.flatMap { it?.entries.orEmpty() }.mapNotNull { it?.mediaId }.toSet()
+    }
+
+    /**
+     * Finds the AniList ids of up to 50 anime by their MyAnimeList ids. Ids AniList doesn't know are left
+     * out of the result.
+     */
+    suspend fun findByMalIds(malIds: List<Int>): Map<Int, Int> {
+        require(malIds.size <= 50) { "Look up at most 50 ids at a time" }
+        val found = mutableMapOf<Int, Int>()
+        var page = 1
+        do {
+            val result = apollo.query(MalIdLookupQuery(malIds = malIds, page = page)).execute().dataOrThrow().Page
+            result?.media.orEmpty().filterNotNull().forEach { media ->
+                media.idMal?.let { malId -> found.putIfAbsent(malId, media.id) }
+            }
+            page++
+        } while (result?.pageInfo?.hasNextPage == true && page <= 2)
+        return found
+    }
+
+    /** Saves a show imported from another tracker to the user's AniList lists. */
+    suspend fun saveImported(match: ImportMatch) {
+        val entry = match.entry
+        val mutation =
+            ImportListEntryMutation(
+                mediaId = match.mediaId,
+                status = entry.status.toMediaListStatus(),
+                progress = entry.progress,
+                repeat = entry.rewatchCount,
+                scoreRaw = Optional.presentIfNotNull(entry.score),
+                notes = Optional.presentIfNotNull(entry.notes),
+                startedAt = Optional.presentIfNotNull(entry.startedOn?.toFuzzyDate()),
+                completedAt = Optional.presentIfNotNull(entry.finishedOn?.toFuzzyDate())
+            )
+        apollo.mutation(mutation).execute().dataOrThrow()
+    }
+
     /**
      * Gets a season's anime, most popular first, without adult titles. Pages of 50 are fetched
      * until AniList has no more, up to [MAX_SEASON_PAGES].
@@ -346,3 +396,18 @@ private fun MediaStatus?.toAiringStatus(): AiringStatus = when (this) {
     MediaStatus.CANCELLED -> AiringStatus.CANCELLED
     else -> AiringStatus.UNKNOWN
 }
+
+private fun ImportStatus.toMediaListStatus(): MediaListStatus = when (this) {
+    ImportStatus.WATCHING -> MediaListStatus.CURRENT
+    ImportStatus.COMPLETED -> MediaListStatus.COMPLETED
+    ImportStatus.ON_HOLD -> MediaListStatus.PAUSED
+    ImportStatus.DROPPED -> MediaListStatus.DROPPED
+    ImportStatus.PLANNING -> MediaListStatus.PLANNING
+    ImportStatus.REWATCHING -> MediaListStatus.REPEATING
+}
+
+private fun ImportDate.toFuzzyDate() = FuzzyDateInput(
+    year = Optional.presentIfNotNull(year),
+    month = Optional.presentIfNotNull(month),
+    day = Optional.presentIfNotNull(day)
+)

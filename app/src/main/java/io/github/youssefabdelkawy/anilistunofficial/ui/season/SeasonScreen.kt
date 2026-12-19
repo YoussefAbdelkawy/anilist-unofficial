@@ -170,6 +170,7 @@ private fun SeasonChart(
                             list = state.myLists[id],
                             isSaving = id in state.saving,
                             alertSetting = state.alertSettingOf(id),
+                            totalEpisodes = item.show.totalEpisodes,
                             onAdd = { list -> onAdd(item, list) },
                             onOpenAlerts = { onOpenAlerts(id) }
                         )
@@ -183,12 +184,15 @@ private fun SeasonChart(
     state.alertSheetFor
         ?.takeIf { state.myLists[it] == MyList.WATCHING }
         ?.let { id ->
+            val show = state.shows.firstOrNull { it.show.id == id }?.show
             AlertModeSheet(
                 label = "Alerts for",
-                title = state.shows.firstOrNull { it.show.id == id }?.show?.title ?: "",
+                title = show?.title ?: "",
                 setting = state.alertSettingOf(id),
                 onChange = { onAlertChange(id, it) },
-                onDismiss = onCloseAlerts
+                onDismiss = onCloseAlerts,
+                totalEpisodes = show?.totalEpisodes,
+                generalBehind = state.behindReminder
             )
         }
 }
@@ -295,6 +299,7 @@ private fun ListActions(
     list: MyList?,
     isSaving: Boolean,
     alertSetting: AlertSetting,
+    totalEpisodes: Int?,
     onAdd: (MyList) -> Unit,
     onOpenAlerts: () -> Unit
 ) {
@@ -312,7 +317,11 @@ private fun ListActions(
             Column {
                 ListLabel("On Watching")
                 TextButton(onClick = onOpenAlerts, contentPadding = small) {
-                    Text("Alerts: ${modeLabel(alertSetting)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "Alerts: ${modeLabel(alertSetting, totalEpisodes)}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         list == MyList.PLANNING ->

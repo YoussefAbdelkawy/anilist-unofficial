@@ -10,6 +10,7 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
+import io.github.youssefabdelkawy.anilistunofficial.domain.ShowBehind
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 
 /** One show on the user's Watching or Planning list, saved so the app opens instantly and offline. */
@@ -30,9 +31,18 @@ data class ListEntryEntity(
 @Entity(tableName = "viewer")
 data class ViewerEntity(@PrimaryKey val id: Int, val name: String, val avatarUrl: String?)
 
-/** How the user wants to hear about a show. Shows without a row use the default (every episode). */
+/**
+ * How the user wants to hear about a show. Shows without a row use the default (every episode).
+ * [behindThreshold] is the show's own "you're behind" reminder: null follows the general setting,
+ * 0 is off, and any other number is the threshold (added in version 4).
+ */
 @Entity(tableName = "alert_settings")
-data class AlertSettingEntity(@PrimaryKey val mediaId: Int, val mode: String, val everyN: Int)
+data class AlertSettingEntity(
+    @PrimaryKey val mediaId: Int,
+    val mode: String,
+    val everyN: Int,
+    val behindThreshold: Int? = null
+)
 
 /** What the background check remembers about a show between runs (see AlertProgress). */
 @Entity(tableName = "alert_progress")
@@ -90,10 +100,26 @@ fun ViewerEntity.toViewer() = Viewer(id = id, name = name, avatarUrl = avatarUrl
 /** A mode saved by a future version that this one doesn't know falls back to the default. */
 fun AlertSettingEntity.toAlertSetting() = AlertSetting(
     mode = NotifyMode.entries.firstOrNull { it.name == mode } ?: NotifyMode.EVERY_EPISODE,
-    everyN = everyN
+    everyN = everyN,
+    behind =
+    when (behindThreshold) {
+        null -> ShowBehind.UseDefault
+        0 -> ShowBehind.Off
+        else -> ShowBehind.At(behindThreshold)
+    }
 )
 
-fun AlertSetting.toEntity(mediaId: Int) = AlertSettingEntity(mediaId = mediaId, mode = mode.name, everyN = everyN)
+fun AlertSetting.toEntity(mediaId: Int) = AlertSettingEntity(
+    mediaId = mediaId,
+    mode = mode.name,
+    everyN = everyN,
+    behindThreshold =
+    when (val own = behind) {
+        ShowBehind.UseDefault -> null
+        ShowBehind.Off -> 0
+        is ShowBehind.At -> own.threshold
+    }
+)
 
 fun AlertProgressEntity.toAlertProgress() = AlertProgress(lastSeenEpisode, pendingFirstEpisode, pendingCount)
 
