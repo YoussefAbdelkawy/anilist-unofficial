@@ -2,48 +2,67 @@ package io.github.youssefabdelkawy.anilistunofficial.ui.details
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.youssefabdelkawy.anilistunofficial.R
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.Description
+import io.github.youssefabdelkawy.anilistunofficial.domain.MediaCard
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
+import io.github.youssefabdelkawy.anilistunofficial.domain.Trailer
 import io.github.youssefabdelkawy.anilistunofficial.domain.countdownHeadline
 import io.github.youssefabdelkawy.anilistunofficial.domain.detailsSummary
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatAirTime
@@ -54,11 +73,15 @@ import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 import java.time.ZoneId
 
-/** A show's page, opened from the season chart. Back (the arrow or the system gesture) calls [onBack]. */
+/**
+ * A show's page, opened from the season chart. Back (the arrow or the system gesture) calls [onBack].
+ * Tapping a related or recommended anime calls [onOpenShow]; manga and novels open on AniList.
+ */
 @Composable
 fun ShowDetailsScreen(
     mediaId: Int,
     onBack: () -> Unit,
+    onOpenShow: (Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ShowDetailsViewModel = hiltViewModel()
 ) {
@@ -67,7 +90,7 @@ fun ShowDetailsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Until the new show starts loading, the state can still hold the last one opened.
     val shown = state.takeIf { it.mediaId == mediaId } ?: ShowDetailsUiState(mediaId, isLoading = true)
-    ShowDetailsContent(shown, onBack = onBack, onRetry = viewModel::retry, modifier = modifier)
+    ShowDetailsContent(shown, onBack = onBack, onRetry = viewModel::retry, onOpenShow = onOpenShow, modifier = modifier)
 }
 
 @Composable
@@ -75,6 +98,7 @@ private fun ShowDetailsContent(
     state: ShowDetailsUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onOpenShow: (Int) -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds(),
     zone: ZoneId = ZoneId.systemDefault()
@@ -82,7 +106,7 @@ private fun ShowDetailsContent(
     Column(modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
             IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back to the season")
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back")
             }
             Text(
                 state.details?.show?.title ?: "",
@@ -93,7 +117,8 @@ private fun ShowDetailsContent(
         }
         val details = state.details
         when {
-            details != null -> DetailsList(details, nowEpochSeconds, zone)
+            // Keyed by show, so opening a related show starts at the top of its page.
+            details != null -> key(details.show.id) { DetailsList(details, nowEpochSeconds, zone, onOpenShow) }
             state.isLoading ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else ->
@@ -110,9 +135,10 @@ private fun ShowDetailsContent(
 }
 
 @Composable
-private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneId) {
+private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneId, onOpenShow: (Int) -> Unit) {
     val show = details.show
     val uriHandler = LocalUriHandler.current
+    val openCard = { card: MediaCard -> if (card.isAnime) onOpenShow(card.id) else uriHandler.openUri(card.siteUrl) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -151,10 +177,26 @@ private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneI
                 Text("Open on AniList")
             }
         }
-        details.description?.let { text ->
+        details.description?.let { description ->
             item { Heading("Synopsis") }
+            item { Synopsis(description) }
+        }
+        if (details.related.isNotEmpty()) {
+            item { Heading("Franchise") }
             item {
-                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(details.related, key = { it.media.id }) { related ->
+                        CoverCard(
+                            card = related.media,
+                            label = related.relation,
+                            footer = listOfNotNull(related.format, related.status).joinToString(" · "),
+                            onClick = { openCard(related.media) }
+                        )
+                    }
+                }
             }
         }
         if (details.upcoming.isNotEmpty()) {
@@ -172,6 +214,134 @@ private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneI
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
+        }
+        details.trailer?.let { trailer ->
+            item { Heading("Trailer") }
+            item { TrailerCard(trailer, onClick = { uriHandler.openUri(trailer.watchUrl) }) }
+        }
+        if (details.recommendations.isNotEmpty()) {
+            item { Heading("Recommendations") }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(details.recommendations, key = { it.id }) { card ->
+                        CoverCard(card = card, onClick = { openCard(card) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The synopsis on a card, cut to a few lines until "Read more" is tapped, with its source below. */
+@Composable
+private fun Synopsis(description: Description) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var cutOff by remember { mutableStateOf(false) }
+    val text = remember(description.html) { AnnotatedString.fromHtml(description.html) }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) cutOff = it.hasVisualOverflow }
+            )
+            if (cutOff || expanded) {
+                TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+                    Text(if (expanded) "Show less" else "Read more")
+                }
+            }
+            description.source?.let {
+                Text(
+                    "Source: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+private const val COLLAPSED_LINES = 6
+
+/** A cover with its title, for a related or recommended show. [label] says how it relates, if it does. */
+@Composable
+private fun CoverCard(card: MediaCard, onClick: () -> Unit, label: String? = null, footer: String? = null) {
+    Column(Modifier.width(112.dp).clickable(onClick = onClick)) {
+        AsyncImage(
+            model = card.coverUrl,
+            contentDescription = "Cover of ${card.title}",
+            contentScale = ContentScale.Crop,
+            modifier =
+            Modifier
+                .width(112.dp)
+                .height(160.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        label?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        Text(
+            card.title,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = if (label == null) 6.dp else 0.dp)
+        )
+        footer?.takeIf { it.isNotEmpty() }?.let { SmallLine(it) }
+    }
+}
+
+/** The trailer's picture with a play button. Tapping it opens the video in YouTube or the browser. */
+@Composable
+private fun TrailerCard(trailer: Trailer, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+    ) {
+        AsyncImage(
+            model = trailer.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_play),
+                contentDescription = "Play trailer",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(36.dp)
+            )
         }
     }
 }
@@ -256,7 +426,7 @@ private fun ShowDetailsPreview() {
                     show = Show(1, "Airing show", null, 12, AiringStatus.AIRING, NextEpisode(7, now + 86_400)),
                     otherTitle = "Native title",
                     bannerUrl = null,
-                    description = "A quiet town.\n\nSomething happens.",
+                    description = Description("A <i>quiet</i> town.<br><br>Something happens.", source = "AniList"),
                     format = "TV",
                     minutesPerEpisode = 24,
                     season = Season(SeasonName.FALL, 2026),
@@ -269,6 +439,7 @@ private fun ShowDetailsPreview() {
             ),
             onBack = {},
             onRetry = {},
+            onOpenShow = {},
             nowEpochSeconds = now,
             zone = ZoneId.of("UTC")
         )

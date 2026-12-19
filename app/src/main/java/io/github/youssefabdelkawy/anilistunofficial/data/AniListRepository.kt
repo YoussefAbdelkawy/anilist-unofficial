@@ -9,15 +9,21 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.ImportDate
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportMatch
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
+import io.github.youssefabdelkawy.anilistunofficial.domain.MediaCard
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.RelatedMedia
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
-import io.github.youssefabdelkawy.anilistunofficial.domain.cleanDescription
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.parseDescription
+import io.github.youssefabdelkawy.anilistunofficial.domain.relationLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.releaseStatusLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.sortRelations
+import io.github.youssefabdelkawy.anilistunofficial.domain.trailerOf
 import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ImportListEntryMutation
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MalIdLookupQuery
@@ -31,6 +37,7 @@ import io.github.youssefabdelkawy.anilistunofficial.graphql.type.FuzzyDateInput
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaListStatus
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaSeason
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaStatus
+import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaType
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -138,7 +145,7 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
             ),
             otherTitle = listOfNotNull(media.title?.english, media.title?.native).firstOrNull { it != title },
             bannerUrl = media.bannerImage,
-            description = cleanDescription(media.description),
+            description = parseDescription(media.description),
             format = formatLabel(media.format?.rawValue),
             minutesPerEpisode = media.duration,
             season = if (season != null && year != null) Season(season, year) else null,
@@ -149,7 +156,39 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
             upcoming =
             media.airingSchedule?.nodes.orEmpty().filterNotNull()
                 .map { NextEpisode(number = it.episode, airingAtEpochSeconds = it.airingAt.toLong()) }
-                .sortedBy { it.airingAtEpochSeconds }
+                .sortedBy { it.airingAtEpochSeconds },
+            trailer = media.trailer?.let { trailerOf(it.site, it.id, it.thumbnail) },
+            related =
+            sortRelations(
+                media.relations?.edges.orEmpty().mapNotNull { edge ->
+                    val node = edge?.node?.takeIf { it.isAdult != true } ?: return@mapNotNull null
+                    val type = edge.relationType?.rawValue ?: "OTHER"
+                    val card =
+                        mediaCard(node.id, node.title?.userPreferred, node.coverImage?.large, node.type, node.siteUrl)
+                    type to
+                        RelatedMedia(
+                            media = card,
+                            relation = relationLabel(type),
+                            format = formatLabel(node.format?.rawValue),
+                            status = releaseStatusLabel(node.status?.rawValue)
+                        )
+                }
+            ),
+            recommendations =
+            media.recommendations?.nodes.orEmpty()
+                .mapNotNull { it?.mediaRecommendation?.takeIf { rec -> rec.isAdult != true } }
+                .map { mediaCard(it.id, it.title?.userPreferred, it.coverImage?.large, it.type, it.siteUrl) }
+        )
+    }
+
+    private fun mediaCard(id: Int, title: String?, cover: String?, type: MediaType?, siteUrl: String?): MediaCard {
+        val isAnime = type == MediaType.ANIME
+        return MediaCard(
+            id = id,
+            title = title ?: "Untitled",
+            coverUrl = cover,
+            isAnime = isAnime,
+            siteUrl = siteUrl ?: "https://anilist.co/${if (isAnime) "anime" else "manga"}/$id"
         )
     }
 

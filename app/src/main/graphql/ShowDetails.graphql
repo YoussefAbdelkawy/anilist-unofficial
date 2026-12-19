@@ -1,4 +1,5 @@
-# Everything the show page needs for one anime, with its next 10 episodes' air times.
+# Everything the show page needs for one anime: its next 10 episodes' air times, related anime and
+# manga, trailer and recommendations.
 query ShowDetails($id: Int!) {
   Media(id: $id, type: ANIME) {
     id
@@ -34,6 +35,46 @@ query ShowDetails($id: Int!) {
       nodes {
         episode
         airingAt
+      }
+    }
+    trailer {
+      id
+      site
+      thumbnail
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          id
+          type
+          format
+          status
+          isAdult
+          siteUrl
+          title {
+            userPreferred
+          }
+          coverImage {
+            large
+          }
+        }
+      }
+    }
+    recommendations(sort: [RATING_DESC, ID], perPage: 15) {
+      nodes {
+        mediaRecommendation {
+          id
+          type
+          isAdult
+          siteUrl
+          title {
+            userPreferred
+          }
+          coverImage {
+            large
+          }
+        }
       }
     }
   }

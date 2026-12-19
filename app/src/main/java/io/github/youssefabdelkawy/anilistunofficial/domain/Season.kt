@@ -59,5 +59,8 @@ fun formatLabel(rawFormat: String?): String? = when (rawFormat) {
     "OVA" -> "OVA"
     "ONA" -> "ONA"
     "MUSIC" -> "Music"
+    "MANGA" -> "Manga"
+    "NOVEL" -> "Light novel"
+    "ONE_SHOT" -> "One shot"
     else -> rawFormat.lowercase().replaceFirstChar { it.uppercase() }.replace('_', ' ')
 }

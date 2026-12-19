@@ -29,10 +29,18 @@ class ShowDetailsViewModel @Inject constructor(private val aniList: AniListRepos
 
     private var loadJob: Job? = null
 
+    // The last few pages loaded, so going back from a related show doesn't download the page again.
+    private val recent = LinkedHashMap<Int, ShowDetails>()
+
     /** Loads a show's page. Opening the same show again (after a rotation, say) keeps what is loaded. */
     fun open(mediaId: Int) {
         val current = _uiState.value
         if (current.mediaId == mediaId && (current.details != null || current.isLoading)) return
+        recent[mediaId]?.let {
+            loadJob?.cancel()
+            _uiState.value = ShowDetailsUiState(mediaId = mediaId, details = it)
+            return
+        }
         load(mediaId)
     }
 
@@ -47,7 +55,9 @@ class ShowDetailsViewModel @Inject constructor(private val aniList: AniListRepos
             viewModelScope.launch {
                 _uiState.value =
                     try {
-                        ShowDetailsUiState(mediaId = mediaId, details = aniList.getShowDetails(mediaId))
+                        val details = aniList.getShowDetails(mediaId)
+                        keep(mediaId, details)
+                        ShowDetailsUiState(mediaId = mediaId, details = details)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -57,5 +67,15 @@ class ShowDetailsViewModel @Inject constructor(private val aniList: AniListRepos
                         )
                     }
             }
+    }
+
+    private fun keep(mediaId: Int, details: ShowDetails) {
+        recent.remove(mediaId)
+        recent[mediaId] = details
+        if (recent.size > RECENT_PAGES) recent.remove(recent.keys.first())
+    }
+
+    private companion object {
+        const val RECENT_PAGES = 10
     }
 }
