@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             EpisodeAlertsTheme {
                 val authState by auth.state.collectAsStateWithLifecycle()
-                var tab by rememberSaveable { mutableStateOf(Tab.MY_SHOWS) }
+                var tab by rememberSaveable { mutableStateOf(Tab.SEASON) }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = { if (authState.isLoggedIn) TabBar(selected = tab, onSelect = { tab = it }) }
@@ -55,8 +55,8 @@ class MainActivity : ComponentActivity() {
                     if (authState.isLoggedIn) {
                         AskForNotificationPermission()
                         when (tab) {
-                            Tab.MY_SHOWS -> ShowsScreen(Modifier.padding(padding))
                             Tab.SEASON -> SeasonScreen(Modifier.padding(padding))
+                            Tab.MY_SHOWS -> ShowsScreen(Modifier.padding(padding))
                         }
                     } else {
                         val loginUrl = auth.loginUrl()
@@ -92,10 +92,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The screens in the bottom bar. */
+/** The screens in the bottom bar, in bar order. The app opens on the first one, the seasonal chart. */
 private enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    MY_SHOWS("My shows", R.drawable.ic_tab_my_shows),
-    SEASON("Season", R.drawable.ic_tab_season)
+    SEASON("Season", R.drawable.ic_tab_season),
+    MY_SHOWS("My shows", R.drawable.ic_tab_my_shows)
 }
 
 @Composable
