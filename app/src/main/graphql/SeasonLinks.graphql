@@ -1,0 +1,29 @@
+# One season of a show and its direct prequels and sequels, to walk from season to season.
+query SeasonLinks($id: Int!) {
+  Media(id: $id, type: ANIME) {
+    id
+    format
+    siteUrl
+    title {
+      userPreferred
+    }
+    coverImage {
+      large
+    }
+    startDate {
+      year
+      month
+      day
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          id
+          type
+          format
+        }
+      }
+    }
+  }
+}
