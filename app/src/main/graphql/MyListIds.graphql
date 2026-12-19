@@ -1,0 +1,10 @@
+# The id of every anime on the user's lists, whatever the list. An import leaves these shows alone.
+query MyListIds($userId: Int!) {
+  MediaListCollection(userId: $userId, type: ANIME) {
+    lists {
+      entries {
+        mediaId
+      }
+    }
+  }
+}
