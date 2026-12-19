@@ -49,12 +49,18 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.behindLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.domain.progressLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.migration.ImportScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 
 @Composable
 fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var importing by rememberSaveable { mutableStateOf(false) }
+    if (importing) {
+        ImportScreen(onBack = { importing = false }, modifier = modifier)
+        return
+    }
     ShowsList(
         state = state,
         onRefresh = viewModel::refresh,
@@ -62,6 +68,7 @@ fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltV
         onAlertChange = viewModel::setAlert,
         onDefaultAlertChange = viewModel::setDefaultAlert,
         onBehindReminderChange = viewModel::setBehindReminder,
+        onImport = { importing = true },
         modifier = modifier
     )
 }
@@ -75,6 +82,7 @@ private fun ShowsList(
     onAlertChange: (mediaId: Int, setting: AlertSetting) -> Unit,
     onDefaultAlertChange: (AlertSetting) -> Unit,
     onBehindReminderChange: (BehindSetting) -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
@@ -99,6 +107,11 @@ private fun ShowsList(
             item {
                 TextButton(onClick = { editingBehind = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text("Behind reminders: ${behindLabel(state.behindReminder)}")
+                }
+            }
+            item {
+                TextButton(onClick = onImport, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Import from MyAnimeList or another tracker")
                 }
             }
             state.errorMessage?.let { message ->
@@ -280,6 +293,7 @@ private fun ShowsListPreview() {
             onAlertChange = { _, _ -> },
             onDefaultAlertChange = {},
             onBehindReminderChange = {},
+            onImport = {},
             nowEpochSeconds = now
         )
     }

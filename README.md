@@ -43,6 +43,7 @@ Installable APKs are on the [Releases](../../releases) page. To make a new one, 
 The workflow needs these repository secrets (Settings > Secrets and variables > Actions):
 
 - `ANILIST_CLIENT_ID`: the same client ID as in `local.properties`. Required, or login won't work.
+- `MAL_CLIENT_ID`: optional. A client ID from [myanimelist.net/apiconfig](https://myanimelist.net/apiconfig) (app type "Android", any redirect URL). With it, the import screen can read a MyAnimeList list by username; without it, people import MyAnimeList's export file instead. Locally, put it in `local.properties` as `mal.clientId=...`.
 - `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`: optional. Without them each APK is signed with a different throwaway key, so you must uninstall the old version before installing a new one (which also clears your settings).
 
 ## Project layout
