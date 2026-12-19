@@ -10,12 +10,15 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
+import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
+import io.github.youssefabdelkawy.anilistunofficial.domain.cleanDescription
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatLabel
 import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SaveListEntryMutation
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonChartQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.ShowDetailsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaListStatus
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaSeason
@@ -104,6 +107,44 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
         return episodes
     }
 
+    /** Gets everything the show page needs. Throws if AniList has no anime with this id. */
+    suspend fun getShowDetails(mediaId: Int): ShowDetails {
+        val media =
+            apollo.query(ShowDetailsQuery(id = mediaId)).execute().dataOrThrow().Media
+                ?: throw NoSuchElementException("AniList has no anime $mediaId")
+        val title = media.title?.userPreferred ?: "Untitled"
+        val season = media.season?.toSeasonName()
+        val year = media.seasonYear
+        return ShowDetails(
+            show =
+            Show(
+                id = media.id,
+                title = title,
+                coverUrl = media.coverImage?.large,
+                totalEpisodes = media.episodes,
+                status = media.status.toAiringStatus(),
+                nextEpisode =
+                media.nextAiringEpisode?.let {
+                    NextEpisode(number = it.episode, airingAtEpochSeconds = it.airingAt.toLong())
+                }
+            ),
+            otherTitle = listOfNotNull(media.title?.english, media.title?.native).firstOrNull { it != title },
+            bannerUrl = media.bannerImage,
+            description = cleanDescription(media.description),
+            format = formatLabel(media.format?.rawValue),
+            minutesPerEpisode = media.duration,
+            season = if (season != null && year != null) Season(season, year) else null,
+            studio = media.studios?.nodes?.firstNotNullOfOrNull { it?.name },
+            genres = media.genres.orEmpty().filterNotNull(),
+            averageScore = media.averageScore,
+            siteUrl = media.siteUrl ?: "https://anilist.co/anime/${media.id}",
+            upcoming =
+            media.airingSchedule?.nodes.orEmpty().filterNotNull()
+                .map { NextEpisode(number = it.episode, airingAtEpochSeconds = it.airingAt.toLong()) }
+                .sortedBy { it.airingAtEpochSeconds }
+        )
+    }
+
     /** Puts a show on the user's Watching or Planning list on AniList, moving it from any other list. */
     suspend fun saveToList(mediaId: Int, list: MyList) {
         val status =
@@ -163,6 +204,14 @@ private fun SeasonName.toMediaSeason(): MediaSeason = when (this) {
     SeasonName.SPRING -> MediaSeason.SPRING
     SeasonName.SUMMER -> MediaSeason.SUMMER
     SeasonName.FALL -> MediaSeason.FALL
+}
+
+private fun MediaSeason.toSeasonName(): SeasonName? = when (this) {
+    MediaSeason.WINTER -> SeasonName.WINTER
+    MediaSeason.SPRING -> SeasonName.SPRING
+    MediaSeason.SUMMER -> SeasonName.SUMMER
+    MediaSeason.FALL -> SeasonName.FALL
+    else -> null
 }
 
 private fun MediaStatus?.toAiringStatus(): AiringStatus = when (this) {
