@@ -33,6 +33,7 @@ data class ShowsUiState(
     val watching: List<ListEntry> = emptyList(),
     val planning: List<ListEntry> = emptyList(),
     val alertSettings: Map<Int, AlertSetting> = emptyMap(),
+    val defaultAlert: AlertSetting = AlertSetting(),
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null
 )
@@ -53,13 +54,15 @@ class ShowsViewModel @Inject constructor(
             myList.viewer,
             myList.entries,
             alertSettings.settings,
+            alertSettings.defaultSetting,
             refreshState
-        ) { viewer, entries, settings, refresh ->
+        ) { viewer, entries, settings, defaultAlert, refresh ->
             ShowsUiState(
                 viewer = viewer,
                 watching = entries.filter { it.list == MyList.WATCHING }.sortedBySoonestEpisode(),
                 planning = entries.filter { it.list == MyList.PLANNING }.sortedBySoonestEpisode(),
                 alertSettings = settings,
+                defaultAlert = defaultAlert,
                 isRefreshing = refresh.isRefreshing,
                 errorMessage = refresh.errorMessage
             )
@@ -103,6 +106,11 @@ class ShowsViewModel @Inject constructor(
     /** Saves how the user wants to hear about a show. It applies from the next hourly check. */
     fun setAlert(mediaId: Int, setting: AlertSetting) {
         viewModelScope.launch { alertSettings.save(mediaId, setting) }
+    }
+
+    /** Saves the alert mode for shows added to the Watching list from now on. */
+    fun setDefaultAlert(setting: AlertSetting) {
+        viewModelScope.launch { alertSettings.saveDefault(setting) }
     }
 
     fun logOut() = auth.logOut()

@@ -59,6 +59,7 @@ fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltV
         onRefresh = viewModel::refresh,
         onLogOut = viewModel::logOut,
         onAlertChange = viewModel::setAlert,
+        onDefaultAlertChange = viewModel::setDefaultAlert,
         modifier = modifier
     )
 }
@@ -70,12 +71,14 @@ private fun ShowsList(
     onRefresh: () -> Unit,
     onLogOut: () -> Unit,
     onAlertChange: (mediaId: Int, setting: AlertSetting) -> Unit,
+    onDefaultAlertChange: (AlertSetting) -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
     // The show whose alert sheet is open, if any. Kept by id so a refresh doesn't close the sheet.
     var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
-    val settingOf = { mediaId: Int -> state.alertSettings[mediaId] ?: AlertSetting() }
+    var editingDefault by rememberSaveable { mutableStateOf(false) }
+    val settingOf = { mediaId: Int -> state.alertSettings[mediaId] ?: state.defaultAlert }
 
     PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -84,6 +87,11 @@ private fun ShowsList(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { ViewerHeader(state.viewer, onLogOut) }
+            item {
+                TextButton(onClick = { editingDefault = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Alerts for new shows: ${modeLabel(state.defaultAlert)}")
+                }
+            }
             state.errorMessage?.let { message ->
                 item {
                     Text(
@@ -110,10 +118,21 @@ private fun ShowsList(
     // Alerts are only for Watching shows: the hourly check doesn't look at Planning.
     state.watching.firstOrNull { it.show.id == editingId }?.let { entry ->
         AlertModeSheet(
-            showTitle = entry.show.title,
+            label = "Alerts for",
+            title = entry.show.title,
             setting = settingOf(entry.show.id),
             onChange = { onAlertChange(entry.show.id, it) },
             onDismiss = { editingId = null }
+        )
+    }
+
+    if (editingDefault) {
+        AlertModeSheet(
+            label = "Default alerts",
+            title = "New shows on your Watching list",
+            setting = state.defaultAlert,
+            onChange = onDefaultAlertChange,
+            onDismiss = { editingDefault = false }
         )
     }
 }
@@ -254,6 +273,7 @@ private fun ShowsListPreview() {
             onRefresh = {},
             onLogOut = {},
             onAlertChange = { _, _ -> },
+            onDefaultAlertChange = {},
             nowEpochSeconds = now
         )
     }

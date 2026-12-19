@@ -22,6 +22,10 @@ abstract class EpisodeAlertDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun saveSetting(setting: AlertSettingEntity)
 
+    /** Saves the rows for shows that have no setting yet, and leaves the others as they are. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertSettingsIfMissing(rows: List<AlertSettingEntity>)
+
     @Query("SELECT lastCheckedAtEpochSeconds FROM check_state WHERE id = 0")
     abstract suspend fun getLastCheckedAt(): Long?
 
