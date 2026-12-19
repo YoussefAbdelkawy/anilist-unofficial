@@ -24,7 +24,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,8 +49,8 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.behindLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.domain.progressLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
-import kotlinx.coroutines.delay
 
 @Composable
 fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltViewModel()) {
@@ -201,18 +200,6 @@ private fun ViewerHeader(viewer: Viewer?, onLogOut: () -> Unit) {
         )
         TextButton(onClick = onLogOut) { Text("Log out") }
     }
-}
-
-/** The current time in seconds, updated at the start of every minute while the screen is shown. */
-@Composable
-private fun rememberNowEpochSeconds(): Long {
-    val now by produceState(initialValue = System.currentTimeMillis() / 1000) {
-        while (true) {
-            delay(60_000 - System.currentTimeMillis() % 60_000)
-            value = System.currentTimeMillis() / 1000
-        }
-    }
-    return now
 }
 
 /** One show. [alert] is the show's alert setting and what tapping it does, for Watching shows. */

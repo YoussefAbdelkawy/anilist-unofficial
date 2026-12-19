@@ -7,12 +7,22 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
@@ -20,6 +30,7 @@ import io.github.youssefabdelkawy.anilistunofficial.data.AniList
 import io.github.youssefabdelkawy.anilistunofficial.data.auth.AuthRepository
 import io.github.youssefabdelkawy.anilistunofficial.ui.AskForNotificationPermission
 import io.github.youssefabdelkawy.anilistunofficial.ui.login.LoginScreen
+import io.github.youssefabdelkawy.anilistunofficial.ui.season.SeasonScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.shows.ShowsScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 import javax.inject.Inject
@@ -35,11 +46,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             EpisodeAlertsTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-                    val authState by auth.state.collectAsStateWithLifecycle()
+                val authState by auth.state.collectAsStateWithLifecycle()
+                var tab by rememberSaveable { mutableStateOf(Tab.MY_SHOWS) }
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = { if (authState.isLoggedIn) TabBar(selected = tab, onSelect = { tab = it }) }
+                ) { padding ->
                     if (authState.isLoggedIn) {
                         AskForNotificationPermission()
-                        ShowsScreen(Modifier.padding(padding))
+                        when (tab) {
+                            Tab.MY_SHOWS -> ShowsScreen(Modifier.padding(padding))
+                            Tab.SEASON -> SeasonScreen(Modifier.padding(padding))
+                        }
                     } else {
                         val loginUrl = auth.loginUrl()
                         LoginScreen(
@@ -70,6 +88,26 @@ class MainActivity : ComponentActivity() {
             CustomTabsIntent.Builder().build().launchUrl(this, url.toUri())
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "Install a web browser to log in with AniList.", Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+/** The screens in the bottom bar. */
+private enum class Tab(val label: String, @DrawableRes val icon: Int) {
+    MY_SHOWS("My shows", R.drawable.ic_tab_my_shows),
+    SEASON("Season", R.drawable.ic_tab_season)
+}
+
+@Composable
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
+    NavigationBar {
+        Tab.entries.forEach { tab ->
+            NavigationBarItem(
+                selected = tab == selected,
+                onClick = { onSelect(tab) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                label = { Text(tab.label) }
+            )
         }
     }
 }

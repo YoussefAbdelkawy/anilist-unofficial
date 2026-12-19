@@ -1,0 +1,31 @@
+# One page of a season's anime, most popular first. Adult titles are left out.
+# studios(isMain: true) is the animation studio, not the producers.
+query SeasonChart($season: MediaSeason!, $seasonYear: Int!, $page: Int!) {
+  Page(page: $page, perPage: 50) {
+    pageInfo {
+      hasNextPage
+    }
+    media(season: $season, seasonYear: $seasonYear, type: ANIME, isAdult: false, sort: POPULARITY_DESC) {
+      id
+      title {
+        userPreferred
+      }
+      coverImage {
+        large
+      }
+      episodes
+      status
+      format
+      genres
+      studios(isMain: true) {
+        nodes {
+          name
+        }
+      }
+      nextAiringEpisode {
+        episode
+        airingAt
+      }
+    }
+  }
+}

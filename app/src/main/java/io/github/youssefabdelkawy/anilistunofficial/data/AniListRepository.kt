@@ -3,15 +3,21 @@ package io.github.youssefabdelkawy.anilistunofficial.data
 import com.apollographql.apollo.ApolloClient
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiredEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.ChartShow
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.Season
+import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
+import io.github.youssefabdelkawy.anilistunofficial.domain.formatLabel
 import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListsQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonChartQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaListStatus
+import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaSeason
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaStatus
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -97,10 +103,55 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
         return episodes
     }
 
+    /**
+     * Gets a season's anime, most popular first, without adult titles. Pages of 50 are fetched
+     * until AniList has no more, up to [MAX_SEASON_PAGES].
+     */
+    suspend fun getSeason(season: Season): List<ChartShow> {
+        val shows = mutableListOf<ChartShow>()
+        var page = 1
+        do {
+            val query = SeasonChartQuery(season = season.name.toMediaSeason(), seasonYear = season.year, page = page)
+            val result = apollo.query(query).execute().dataOrThrow().Page
+            result?.media.orEmpty().filterNotNull().mapTo(shows) { media ->
+                ChartShow(
+                    show =
+                    Show(
+                        id = media.id,
+                        title = media.title?.userPreferred ?: "Untitled",
+                        coverUrl = media.coverImage?.large,
+                        totalEpisodes = media.episodes,
+                        status = media.status.toAiringStatus(),
+                        nextEpisode =
+                        media.nextAiringEpisode?.let {
+                            NextEpisode(number = it.episode, airingAtEpochSeconds = it.airingAt.toLong())
+                        }
+                    ),
+                    format = formatLabel(media.format?.rawValue),
+                    studio = media.studios?.nodes?.firstNotNullOfOrNull { it?.name },
+                    genres = media.genres.orEmpty().filterNotNull()
+                )
+            }
+            page++
+        } while (result?.pageInfo?.hasNextPage == true && page <= MAX_SEASON_PAGES)
+        // A show can move between pages while they load, since popularity changes; keep its first place.
+        return shows.distinctBy { it.show.id }
+    }
+
     private companion object {
         /** A safety cap on requests per check. 5 pages is 250 episodes, far more than an hour or two brings. */
         const val MAX_AIRED_PAGES = 5
+
+        /** 6 pages is 300 shows. A busy season has about 150 to 250 without adult titles. */
+        const val MAX_SEASON_PAGES = 6
     }
+}
+
+private fun SeasonName.toMediaSeason(): MediaSeason = when (this) {
+    SeasonName.WINTER -> MediaSeason.WINTER
+    SeasonName.SPRING -> MediaSeason.SPRING
+    SeasonName.SUMMER -> MediaSeason.SUMMER
+    SeasonName.FALL -> MediaSeason.FALL
 }
 
 private fun MediaStatus?.toAiringStatus(): AiringStatus = when (this) {
