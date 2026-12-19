@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +65,7 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.MediaCard
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Person
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
+import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonLink
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
@@ -122,7 +125,8 @@ private fun ShowDetailsContent(
         val details = state.details
         when {
             // Keyed by show, so opening a related show starts at the top of its page.
-            details != null -> key(details.show.id) { DetailsList(details, nowEpochSeconds, zone, onOpenShow) }
+            details != null ->
+                key(details.show.id) { DetailsList(details, state.seasons, nowEpochSeconds, zone, onOpenShow) }
             state.isLoading ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else ->
@@ -139,7 +143,13 @@ private fun ShowDetailsContent(
 }
 
 @Composable
-private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneId, onOpenShow: (Int) -> Unit) {
+private fun DetailsList(
+    details: ShowDetails,
+    seasons: List<SeasonLink>,
+    nowEpochSeconds: Long,
+    zone: ZoneId,
+    onOpenShow: (Int) -> Unit
+) {
     val show = details.show
     val uriHandler = LocalUriHandler.current
     val openCard = { card: MediaCard -> if (card.isAnime) onOpenShow(card.id) else uriHandler.openUri(card.siteUrl) }
@@ -184,6 +194,28 @@ private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneI
         details.description?.let { description ->
             item { Heading("Synopsis") }
             item { Synopsis(description) }
+        }
+        // Only worth a row when the show has more than one season.
+        if (seasons.size > 1) {
+            item { Heading("Seasons") }
+            item {
+                val state = rememberLazyListState(seasons.indexOfFirst { it.card.id == show.id }.coerceAtLeast(0))
+                LazyRow(
+                    state = state,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(seasons, key = { _, season -> season.card.id }) { index, season ->
+                        val isThis = season.card.id == show.id
+                        CoverCard(
+                            card = season.card,
+                            label = "Season ${index + 1}",
+                            footer = if (isThis) "You're here" else season.startDate?.let { "${it / 10_000}" },
+                            onClick = { if (!isThis) onOpenShow(season.card.id) }
+                        )
+                    }
+                }
+            }
         }
         if (details.related.isNotEmpty()) {
             item { Heading("Franchise") }

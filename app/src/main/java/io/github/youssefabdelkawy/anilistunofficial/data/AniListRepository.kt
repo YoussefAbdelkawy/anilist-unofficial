@@ -16,6 +16,8 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Person
 import io.github.youssefabdelkawy.anilistunofficial.domain.RelatedMedia
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
+import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonEdge
+import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonLink
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
@@ -27,8 +29,11 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.mergeStaffRoles
 import io.github.youssefabdelkawy.anilistunofficial.domain.parseDescription
 import io.github.youssefabdelkawy.anilistunofficial.domain.relationLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.releaseStatusLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.seasonNeighbours
 import io.github.youssefabdelkawy.anilistunofficial.domain.sortRelations
+import io.github.youssefabdelkawy.anilistunofficial.domain.startDateKey
 import io.github.youssefabdelkawy.anilistunofficial.domain.trailerOf
+import io.github.youssefabdelkawy.anilistunofficial.domain.walkSeasons
 import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ImportListEntryMutation
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MalIdLookupQuery
@@ -36,6 +41,7 @@ import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListIdsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SaveListEntryMutation
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonChartQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonLinksQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ShowDetailsQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.FuzzyDateInput
@@ -45,6 +51,7 @@ import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaStatus
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaType
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 
 /** Thrown when AniList answers without a logged-in user, which means the token was not accepted. */
 class NotLoggedInException : Exception("AniList didn't recognise the login")
@@ -206,6 +213,45 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
                     StaffMember(
                         person(node.id, node.name?.userPreferred, node.image?.large, node.siteUrl, "staff"),
                         edge.role.orEmpty()
+                    )
+                }
+            )
+        )
+    }
+
+    /**
+     * Every season of the show [mediaId] belongs to, oldest first (see walkSeasons). Each season is one
+     * request, so this is loaded after the rest of the page. A season that fails to load is left out.
+     */
+    suspend fun getSeasons(mediaId: Int): List<SeasonLink> = walkSeasons(mediaId) { id ->
+        val media =
+            (
+                try {
+                    apollo.query(SeasonLinksQuery(id = id)).execute().data?.Media
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                ) ?: return@walkSeasons null
+        SeasonLink(
+            card = mediaCard(
+                media.id,
+                media.title?.userPreferred,
+                media.coverImage?.large,
+                MediaType.ANIME,
+                media.siteUrl
+            ),
+            startDate = media.startDate?.let { startDateKey(it.year, it.month, it.day) },
+            neighbours =
+            seasonNeighbours(
+                media.relations?.edges.orEmpty().mapNotNull { edge ->
+                    val node = edge?.node ?: return@mapNotNull null
+                    SeasonEdge(
+                        edge.relationType?.rawValue,
+                        node.id,
+                        node.type == MediaType.ANIME,
+                        node.format?.rawValue
                     )
                 }
             )
