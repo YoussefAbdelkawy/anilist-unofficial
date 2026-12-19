@@ -106,7 +106,7 @@ private fun ShowsList(
             }
             item {
                 TextButton(onClick = { editingBehind = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Behind reminders: ${behindLabel(state.behindReminder)}")
+                    Text("Behind reminders for all shows: ${behindLabel(state.behindReminder)}")
                 }
             }
             item {
@@ -144,7 +144,9 @@ private fun ShowsList(
             title = entry.show.title,
             setting = settingOf(entry.show.id),
             onChange = { onAlertChange(entry.show.id, it) },
-            onDismiss = { editingId = null }
+            onDismiss = { editingId = null },
+            totalEpisodes = entry.show.totalEpisodes,
+            generalBehind = state.behindReminder
         )
     }
 
@@ -253,7 +255,10 @@ private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long, alert: Pair<AlertS
             }
             alert?.let { (setting, onClick) ->
                 TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Alerts: ${modeLabel(setting)}", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Alerts: ${modeLabel(setting, show.totalEpisodes)}",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
