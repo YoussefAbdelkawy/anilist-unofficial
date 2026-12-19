@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.youssefabdelkawy.anilistunofficial.data.AlertSettingsRepository
+import io.github.youssefabdelkawy.anilistunofficial.data.BehindReminderStore
 import io.github.youssefabdelkawy.anilistunofficial.data.MyListRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.auth.AuthRepository
 import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
+import io.github.youssefabdelkawy.anilistunofficial.domain.BehindSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
@@ -34,6 +36,7 @@ data class ShowsUiState(
     val planning: List<ListEntry> = emptyList(),
     val alertSettings: Map<Int, AlertSetting> = emptyMap(),
     val defaultAlert: AlertSetting = AlertSetting(),
+    val behindReminder: BehindSetting = BehindSetting(),
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null
 )
@@ -44,6 +47,7 @@ private data class RefreshState(val isRefreshing: Boolean = false, val errorMess
 class ShowsViewModel @Inject constructor(
     private val myList: MyListRepository,
     private val alertSettings: AlertSettingsRepository,
+    private val behindReminder: BehindReminderStore,
     private val auth: AuthRepository
 ) : ViewModel() {
     private val refreshState = MutableStateFlow(RefreshState())
@@ -54,15 +58,16 @@ class ShowsViewModel @Inject constructor(
             myList.viewer,
             myList.entries,
             alertSettings.settings,
-            alertSettings.defaultSetting,
+            combine(alertSettings.defaultSetting, behindReminder.setting, ::Pair),
             refreshState
-        ) { viewer, entries, settings, defaultAlert, refresh ->
+        ) { viewer, entries, settings, (defaultAlert, behind), refresh ->
             ShowsUiState(
                 viewer = viewer,
                 watching = entries.filter { it.list == MyList.WATCHING }.sortedBySoonestEpisode(),
                 planning = entries.filter { it.list == MyList.PLANNING }.sortedBySoonestEpisode(),
                 alertSettings = settings,
                 defaultAlert = defaultAlert,
+                behindReminder = behind,
                 isRefreshing = refresh.isRefreshing,
                 errorMessage = refresh.errorMessage
             )
@@ -111,6 +116,11 @@ class ShowsViewModel @Inject constructor(
     /** Saves the alert mode for shows added to the Watching list from now on. */
     fun setDefaultAlert(setting: AlertSetting) {
         viewModelScope.launch { alertSettings.saveDefault(setting) }
+    }
+
+    /** Turns the "you're behind" reminder on or off, or changes how far behind it waits for. */
+    fun setBehindReminder(setting: BehindSetting) {
+        viewModelScope.launch { behindReminder.set(setting) }
     }
 
     fun logOut() = auth.logOut()

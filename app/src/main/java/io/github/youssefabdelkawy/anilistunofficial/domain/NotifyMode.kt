@@ -40,14 +40,18 @@ fun modeLabel(setting: AlertSetting): String = when (setting.mode) {
  */
 data class AlertProgress(val lastSeenEpisode: Int = 0, val pendingFirstEpisode: Int? = null, val pendingCount: Int = 0)
 
-/** A show on the Watching list, with everything the check needs to decide on its alerts. */
+/**
+ * A show on the Watching list, with everything the check needs to decide on its alerts.
+ * [seenEpisodes] is the user's progress on AniList.
+ */
 data class FollowedShow(
     val mediaId: Int,
     val title: String,
     val totalEpisodes: Int?,
     val status: AiringStatus,
     val setting: AlertSetting,
-    val progress: AlertProgress
+    val progress: AlertProgress,
+    val seenEpisodes: Int = 0
 )
 
 /** The alerts to show now, and the new [AlertProgress] of every show that changed (by media id). */
