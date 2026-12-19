@@ -71,6 +71,7 @@ class EpisodeNotifier @Inject constructor(@ApplicationContext private val contex
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.brand))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(openApp)
