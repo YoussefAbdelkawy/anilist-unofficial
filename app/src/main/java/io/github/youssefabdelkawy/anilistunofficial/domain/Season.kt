@@ -12,6 +12,9 @@ enum class SeasonName(val label: String) {
 data class Season(val name: SeasonName, val year: Int) {
     val label: String get() = "${name.label} $year"
 
+    /** A stable id for saving the season, such as "FALL-2026". */
+    val key: String get() = "${name.name}-$year"
+
     fun next(): Season = if (name == SeasonName.FALL) {
         Season(SeasonName.WINTER, year + 1)
     } else {
@@ -32,6 +35,13 @@ data class Season(val name: SeasonName, val year: Int) {
         }
     }
 }
+
+/** How long a saved season is used before it is downloaded again: air dates and popularity change. */
+const val SEASON_CACHE_MAX_AGE_SECONDS = 6L * 3600
+
+/** Whether a season saved at [fetchedAtEpochSeconds] (null if never) can be shown without downloading it. */
+fun isSeasonCacheFresh(fetchedAtEpochSeconds: Long?, nowEpochSeconds: Long): Boolean = fetchedAtEpochSeconds != null &&
+    nowEpochSeconds - fetchedAtEpochSeconds in 0 until SEASON_CACHE_MAX_AGE_SECONDS
 
 /** A show on the seasonal chart, with the extra details the chart's cards show. */
 data class ChartShow(val show: Show, val format: String?, val studio: String?, val genres: List<String>)
