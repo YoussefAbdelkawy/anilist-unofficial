@@ -38,7 +38,7 @@ Useful commands: `./gradlew spotlessApply` (fix formatting), `./gradlew :app:tes
 
 ## Test builds
 
-Installable APKs are on the [Releases](../../releases) page. To make a new one, push a tag such as `v0.1.0`; the "Test release" workflow builds the APK and publishes it as a pre-release.
+Installable APKs are on the [Releases](../../releases) page. To make a new one, open Releases > Draft a new release, type a new tag such as `v0.1.0`, and publish it (or push the tag yourself). The "Test release" workflow then builds the APK and attaches it to that release within a few minutes.
 
 The workflow needs these repository secrets (Settings > Secrets and variables > Actions):
 
