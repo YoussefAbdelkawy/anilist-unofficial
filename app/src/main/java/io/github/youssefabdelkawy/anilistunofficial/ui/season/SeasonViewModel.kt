@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.youssefabdelkawy.anilistunofficial.data.AlertSettingsRepository
-import io.github.youssefabdelkawy.anilistunofficial.data.AniListRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.MyListRepository
+import io.github.youssefabdelkawy.anilistunofficial.data.SeasonRepository
 import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartFilter
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartShow
@@ -58,7 +58,7 @@ data class SeasonUiState(
 
 @HiltViewModel
 class SeasonViewModel @Inject constructor(
-    private val aniList: AniListRepository,
+    private val seasons: SeasonRepository,
     private val myList: MyListRepository,
     private val alertSettings: AlertSettingsRepository
 ) : ViewModel() {
@@ -81,9 +81,11 @@ class SeasonViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), _uiState.value)
 
     private var loadJob: Job? = null
+    private var showsJob: Job? = null
 
     init {
-        load()
+        observe(current)
+        load(force = false)
     }
 
     fun showNext() = showSeason(_uiState.value.season.next())
@@ -94,7 +96,17 @@ class SeasonViewModel @Inject constructor(
 
     private fun showSeason(season: Season) {
         _uiState.update { it.copy(season = season, shows = emptyList(), errorMessage = null) }
-        load()
+        observe(season)
+        load(force = false)
+    }
+
+    /** Shows the saved copy of [season], and keeps showing it as downloads replace it. */
+    private fun observe(season: Season) {
+        showsJob?.cancel()
+        showsJob =
+            viewModelScope.launch {
+                seasons.shows(season).collect { shows -> _uiState.update { it.copy(shows = shows) } }
+            }
     }
 
     // Filters are kept when switching seasons, so "TV only" stays on while browsing.
@@ -140,18 +152,21 @@ class SeasonViewModel @Inject constructor(
     }
 
     /** Downloads the shown season again. What is on screen stays there if this fails. */
-    fun refresh() = load()
+    fun refresh() = load(force = true)
 
-    private fun load() {
-        // Switching seasons quickly should only show the last one picked.
+    /** Downloads the shown season, unless [force] is false and a recent copy is saved on the phone. */
+    private fun load(force: Boolean) {
+        // Switching seasons quickly should only download the last one picked.
         loadJob?.cancel()
         val season = _uiState.value.season
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        _uiState.update { it.copy(isLoading = false, errorMessage = null) }
         loadJob =
             viewModelScope.launch {
                 try {
-                    val shows = aniList.getSeason(season)
-                    _uiState.update { it.copy(shows = shows, isLoading = false) }
+                    if (!force && seasons.isSaved(season)) return@launch
+                    _uiState.update { it.copy(isLoading = true) }
+                    seasons.refresh(season)
+                    _uiState.update { it.copy(isLoading = false) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

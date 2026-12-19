@@ -1,7 +1,9 @@
 package io.github.youssefabdelkawy.anilistunofficial.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SeasonTest {
@@ -33,6 +35,20 @@ class SeasonTest {
 
     @Test
     fun label() = assertEquals("Fall 2026", Season(SeasonName.FALL, 2026).label)
+
+    @Test
+    fun key() = assertEquals("WINTER-2027", Season(SeasonName.WINTER, 2027).key)
+
+    @Test
+    fun cacheFreshness() {
+        val now = 1_800_000_000L
+        assertFalse(isSeasonCacheFresh(null, now))
+        assertTrue(isSeasonCacheFresh(now - 60, now))
+        assertTrue(isSeasonCacheFresh(now - SEASON_CACHE_MAX_AGE_SECONDS + 1, now))
+        assertFalse(isSeasonCacheFresh(now - SEASON_CACHE_MAX_AGE_SECONDS, now))
+        // A save time in the future means the phone's clock changed: download again to be safe.
+        assertFalse(isSeasonCacheFresh(now + 3600, now))
+    }
 
     @Test
     fun formatLabels() {
