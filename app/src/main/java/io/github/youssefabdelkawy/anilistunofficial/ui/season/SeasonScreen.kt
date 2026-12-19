@@ -32,10 +32,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -101,12 +105,18 @@ private fun SeasonChart(
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
-    // The show whose page is open, if any. The grid's scroll position is kept here so going back
-    // from a show returns to the same place.
-    var openShowId by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The show pages open on top of the chart, newest last: a related show opened from a page goes on
+    // top, and back returns to the page before it. The grid's scroll position is kept here so going
+    // back to the chart returns to the same place.
+    val openShows = rememberSaveable(saver = ShowStackSaver) { mutableStateListOf<Int>() }
     val gridState = rememberLazyGridState()
-    openShowId?.let { id ->
-        ShowDetailsScreen(mediaId = id, onBack = { openShowId = null }, modifier = modifier)
+    openShows.lastOrNull()?.let { id ->
+        ShowDetailsScreen(
+            mediaId = id,
+            onBack = { openShows.removeAt(openShows.lastIndex) },
+            onOpenShow = { openShows.add(it) },
+            modifier = modifier
+        )
         return
     }
     Column(modifier.fillMaxSize()) {
@@ -155,7 +165,7 @@ private fun SeasonChart(
                 }
                 items(state.visibleShows, key = { it.show.id }) { item ->
                     val id = item.show.id
-                    ShowCard(item, nowEpochSeconds, onClick = { openShowId = id }) {
+                    ShowCard(item, nowEpochSeconds, onClick = { openShows.add(id) }) {
                         ListActions(
                             list = state.myLists[id],
                             isSaving = id in state.saving,
@@ -182,6 +192,10 @@ private fun SeasonChart(
             )
         }
 }
+
+/** Keeps the stack of open show pages across rotation and process death. */
+private val ShowStackSaver =
+    listSaver<SnapshotStateList<Int>, Int>(save = { it.toList() }, restore = { it.toMutableStateList() })
 
 /** Arrows to step through seasons, and a way back to the season airing now. */
 @Composable

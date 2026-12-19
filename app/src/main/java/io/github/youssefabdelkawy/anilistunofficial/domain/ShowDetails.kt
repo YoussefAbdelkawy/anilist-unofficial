@@ -7,13 +7,14 @@ import java.util.Locale
 
 /**
  * A show with everything its page shows. [otherTitle] is the English or native title when it differs
- * from the main one. [upcoming] lists episodes that haven't aired yet, soonest first.
+ * from the main one. [upcoming] lists episodes that haven't aired yet, soonest first. [related] is the
+ * rest of the franchise (other seasons, movies, the manga or light novel), in [relationOrder].
  */
 data class ShowDetails(
     val show: Show,
     val otherTitle: String?,
     val bannerUrl: String?,
-    val description: String?,
+    val description: Description?,
     val format: String?,
     val minutesPerEpisode: Int?,
     val season: Season?,
@@ -21,8 +22,116 @@ data class ShowDetails(
     val genres: List<String>,
     val averageScore: Int?,
     val siteUrl: String,
-    val upcoming: List<NextEpisode>
+    val upcoming: List<NextEpisode>,
+    val trailer: Trailer? = null,
+    val related: List<RelatedMedia> = emptyList(),
+    val recommendations: List<MediaCard> = emptyList()
 )
+
+/**
+ * An anime or manga shown as a cover with its title. [isAnime] shows can open on their page in the
+ * app; anything else opens on AniList at [siteUrl].
+ */
+data class MediaCard(val id: Int, val title: String, val coverUrl: String?, val isAnime: Boolean, val siteUrl: String)
+
+/** Another entry of the same franchise, and how it relates, such as "Sequel" or "Source". */
+data class RelatedMedia(val media: MediaCard, val relation: String, val format: String?, val status: String?)
+
+/** A show's trailer: [watchUrl] opens it in YouTube or the browser. */
+data class Trailer(val watchUrl: String, val thumbnailUrl: String?)
+
+/**
+ * A trailer from AniList's site name and video id, or null for a site the app can't link to.
+ * AniList only uses YouTube and Dailymotion.
+ */
+fun trailerOf(site: String?, id: String?, thumbnail: String?): Trailer? {
+    if (id.isNullOrBlank()) return null
+    return when (site?.lowercase()) {
+        "youtube" ->
+            Trailer("https://www.youtube.com/watch?v=$id", thumbnail ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg")
+        "dailymotion" -> Trailer("https://www.dailymotion.com/video/$id", thumbnail)
+        else -> null
+    }
+}
+
+/** The order relations are listed in: the source first, then the story in order, then the rest. */
+private val relationOrder =
+    listOf(
+        "SOURCE", "PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE", "ADAPTATION",
+        "SUMMARY", "COMPILATION", "CONTAINS", "CHARACTER", "OTHER"
+    )
+
+/** Sorts [related] by [relationOrder], keeping AniList's order within each kind. */
+fun sortRelations(related: List<Pair<String, RelatedMedia>>): List<RelatedMedia> = related
+    .sortedBy { (type, _) -> relationOrder.indexOf(type).let { if (it < 0) relationOrder.size else it } }
+    .map { it.second }
+
+/** AniList's relation type as a label, such as "Side story". */
+fun relationLabel(type: String): String = when (type) {
+    "SOURCE" -> "Source"
+    "PREQUEL" -> "Prequel"
+    "SEQUEL" -> "Sequel"
+    "PARENT" -> "Parent story"
+    "SIDE_STORY" -> "Side story"
+    "SPIN_OFF" -> "Spin-off"
+    "ALTERNATIVE" -> "Alternative"
+    "ADAPTATION" -> "Adaptation"
+    "SUMMARY" -> "Summary"
+    "COMPILATION" -> "Compilation"
+    "CONTAINS" -> "Contains"
+    "CHARACTER" -> "Shared characters"
+    else -> "Related"
+}
+
+/** AniList's release status as a label, such as "Finished". */
+fun releaseStatusLabel(status: String?): String? = when (status) {
+    "FINISHED" -> "Finished"
+    "RELEASING" -> "Releasing"
+    "NOT_YET_RELEASED" -> "Not yet released"
+    "CANCELLED" -> "Cancelled"
+    "HIATUS" -> "On hiatus"
+    else -> null
+}
+
+/**
+ * A show's synopsis. [html] keeps AniList's italics, bold and line breaks, with at most one blank line
+ * between paragraphs. [source] is the credit AniList puts at the end, such as "Crunchyroll", taken out
+ * so it can be shown on its own.
+ */
+data class Description(val html: String, val source: String?)
+
+private val sourceLine = Regex("""^\(?\s*source:\s*(.+?)\s*\)?$""", RegexOption.IGNORE_CASE)
+private val writtenByLine = Regex("""^\[\s*written by\s+(.+?)\s*]$""", RegexOption.IGNORE_CASE)
+
+/**
+ * Tidies an AniList description for the show page: line breaks become paragraphs, empty lines are
+ * squeezed, and a closing "(Source: ...)" or "[Written by ...]" line becomes [Description.source].
+ */
+fun parseDescription(raw: String?): Description? {
+    if (raw.isNullOrBlank()) return null
+    val lines =
+        raw
+            // AniList puts a line break after most <br> tags: the pair is one break.
+            .replace(Regex("(?i)<br\\s*/?>[ \\t]*\\r?\\n?"), "\n")
+            .split(Regex("\\r?\\n"))
+            .map { it.trim() }
+            .toMutableList()
+    while (lines.isNotEmpty() && plainText(lines.last()).isBlank()) lines.removeAt(lines.lastIndex)
+    val last = lines.lastOrNull()?.let(::plainText)?.trim()
+    val source = last?.let { sourceLine.find(it) ?: writtenByLine.find(it) }?.groupValues?.get(1)
+    if (source != null) lines.removeAt(lines.lastIndex)
+    val html =
+        lines
+            .joinToString("\n")
+            .split(Regex("\n(\\s*\n)+"))
+            .map { it.trim() }
+            .filter { plainText(it).isNotBlank() }
+            .joinToString("<br><br>") { it.replace("\n", "<br>") }
+    return if (html.isEmpty()) null else Description(html, source)
+}
+
+/** [html] without tags or escaped characters. */
+private fun plainText(html: String): String = cleanDescription(html).orEmpty()
 
 /**
  * AniList descriptions carry some HTML even when asked for plain text: line breaks, italics and
