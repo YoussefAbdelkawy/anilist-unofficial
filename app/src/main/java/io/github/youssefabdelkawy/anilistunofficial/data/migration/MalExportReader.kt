@@ -14,7 +14,7 @@ import org.w3c.dom.Element
 import org.xml.sax.SAXException
 
 /** The picked file can't be imported. The message is shown to the user as it is. */
-class ImportFileException(message: String) : Exception(message)
+class ImportException(message: String) : Exception(message)
 
 /**
  * Reads a MyAnimeList anime list export: the .xml.gz file from MyAnimeList's export page, or the same
@@ -37,7 +37,7 @@ object MalExportReader {
         val isManga =
             root.child("myinfo")?.text("user_export_type") == EXPORT_TYPE_MANGA ||
                 root.getElementsByTagName("manga").length > 0
-        if (isManga) throw ImportFileException("This is a manga list. Pick the anime list export instead.")
+        if (isManga) throw ImportException("This is a manga list. Pick the anime list export instead.")
 
         val nodes = root.getElementsByTagName("anime")
         return (0 until nodes.length).mapNotNull { index -> (nodes.item(index) as? Element)?.toEntry() }
@@ -81,7 +81,7 @@ object MalExportReader {
     }
 
     private fun notAnExport() =
-        ImportFileException("This doesn't look like a MyAnimeList export. Pick the .xml or .xml.gz file.")
+        ImportException("This doesn't look like a MyAnimeList export. Pick the .xml or .xml.gz file.")
 
     private fun Element.child(name: String): Element? = getElementsByTagName(name).item(0) as? Element
 

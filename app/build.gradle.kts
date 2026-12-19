@@ -21,6 +21,13 @@ val aniListClientId: String =
         ?: System.getenv("ANILIST_CLIENT_ID")
         ?: ""
 
+// Optional: lets the import screen read MyAnimeList lists by username. Create a client at
+// myanimelist.net/apiconfig, then set mal.clientId in local.properties (or MAL_CLIENT_ID).
+val malClientId: String =
+    localProperties.getProperty("mal.clientId")
+        ?: System.getenv("MAL_CLIENT_ID")
+        ?: ""
+
 // Release signing comes from environment variables (set by the release workflow).
 // Without them, release builds fall back to the debug key so they still build locally.
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")
@@ -37,6 +44,7 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "0.0.1"
 
         buildConfigField("String", "ANILIST_CLIENT_ID", "\"$aniListClientId\"")
+        buildConfigField("String", "MAL_CLIENT_ID", "\"$malClientId\"")
     }
 
     signingConfigs {
@@ -122,4 +130,5 @@ dependencies {
     implementation(libs.coil.compose)
 
     testImplementation(libs.junit4)
+    testImplementation(libs.org.json)
 }

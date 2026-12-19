@@ -5,6 +5,7 @@ import android.net.Uri
 import com.apollographql.apollo.exception.ApolloHttpException
 import com.apollographql.apollo.exception.ApolloNetworkException
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.youssefabdelkawy.anilistunofficial.BuildConfig
 import io.github.youssefabdelkawy.anilistunofficial.data.AniListRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.MyListRepository
 import io.github.youssefabdelkawy.anilistunofficial.domain.IMPORT_SECONDS_PER_SHOW
@@ -58,12 +59,16 @@ class ListImporter @Inject constructor(
     private val myList: MyListRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Reading a MyAnimeList list by username needs the app's MyAnimeList client ID, set at build time. */
+    val canReadMyAnimeList: Boolean = BuildConfig.MAL_CLIENT_ID.isNotBlank()
+
     private val _state = MutableStateFlow(ImportState())
     val state: StateFlow<ImportState> = _state.asStateFlow()
 
     private var job: Job? = null
 
-    /** Shows read from the last file, kept so a stopped import can be tried again. */
+    /** Shows read from the last file or online list, kept so a stopped import can be tried again. */
     private var entries: List<ImportEntry> = emptyList()
 
     /** Reads a picked export file and works out what importing it would do. */
@@ -71,13 +76,21 @@ class ListImporter @Inject constructor(
         val read =
             withContext(Dispatchers.IO) {
                 context.contentResolver.openInputStream(file)?.use(MalExportReader::read)
-            } ?: throw ImportFileException("Couldn't open that file. Try picking it again.")
-        if (read.isEmpty()) throw ImportFileException("There are no anime in this file.")
+            } ?: throw ImportException("Couldn't open that file. Try picking it again.")
+        if (read.isEmpty()) throw ImportException("There are no anime in this file.")
         entries = read
         plan(read)
     }
 
-    /** Works out the plan again from the last file, after an import stopped early. */
+    /** Reads a user's public list from Kitsu or MyAnimeList and works out what importing it would do. */
+    fun openOnline(tracker: OnlineTracker, username: String) = launchReading {
+        val read = withContext(Dispatchers.IO) { OnlineLists.read(tracker, username, BuildConfig.MAL_CLIENT_ID) }
+        if (read.isEmpty()) throw ImportException("There are no anime on that ${tracker.label} list.")
+        entries = read
+        plan(read)
+    }
+
+    /** Works out the plan again from the last list, after an import stopped early. */
     fun retry() = launchReading { plan(entries) }
 
     /** Saves every show in the plan, one at a time. */
@@ -145,7 +158,9 @@ class ListImporter @Inject constructor(
         val viewer = withRateLimit { api.getViewer() }
         val onMyList = withRateLimit { api.getMyListIds(viewer.id) }
         val aniListIdOfMal = mutableMapOf<Int, Int>()
-        entries.map { it.malId }.distinct().chunked(50).forEachIndexed { index, chunk ->
+        entries.filter {
+            it.aniListId == null
+        }.mapNotNull { it.malId }.distinct().chunked(50).forEachIndexed { index, chunk ->
             if (index > 0) delay(IMPORT_SECONDS_PER_SHOW * 1_000L)
             aniListIdOfMal += withRateLimit { api.findByMalIds(chunk) }
         }

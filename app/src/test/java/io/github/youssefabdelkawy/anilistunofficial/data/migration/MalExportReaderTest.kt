@@ -81,19 +81,19 @@ class MalExportReaderTest {
     @Test
     fun `refuses a manga export`() {
         val manga = "<myanimelist><myinfo><user_export_type>2</user_export_type></myinfo></myanimelist>"
-        val error = assertThrows(ImportFileException::class.java) { MalExportReader.read(manga.byteInputStream()) }
+        val error = assertThrows(ImportException::class.java) { MalExportReader.read(manga.byteInputStream()) }
         assertEquals("This is a manga list. Pick the anime list export instead.", error.message)
     }
 
     @Test
     fun `refuses files that are not a MyAnimeList export`() {
-        assertThrows(ImportFileException::class.java) { MalExportReader.read("not xml".byteInputStream()) }
-        assertThrows(ImportFileException::class.java) { MalExportReader.read("<html></html>".byteInputStream()) }
+        assertThrows(ImportException::class.java) { MalExportReader.read("not xml".byteInputStream()) }
+        assertThrows(ImportException::class.java) { MalExportReader.read("<html></html>".byteInputStream()) }
     }
 
     @Test
     fun `refuses files with a DOCTYPE so they can't pull in outside files`() {
         val sneaky = "<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/hostname\">]><myanimelist>&e;</myanimelist>"
-        assertThrows(ImportFileException::class.java) { MalExportReader.read(sneaky.byteInputStream()) }
+        assertThrows(ImportException::class.java) { MalExportReader.read(sneaky.byteInputStream()) }
     }
 }

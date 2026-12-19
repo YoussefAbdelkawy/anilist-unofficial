@@ -63,6 +63,38 @@ class ListImportTest {
     }
 
     @Test
+    fun `reads Kitsu statuses and scores`() {
+        assertEquals(ImportStatus.WATCHING, kitsuStatus("current"))
+        assertEquals(ImportStatus.PLANNING, kitsuStatus("planned"))
+        assertEquals(ImportStatus.ON_HOLD, kitsuStatus("on_hold"))
+        assertEquals(ImportStatus.REWATCHING, kitsuStatus("completed", rewatching = true))
+        assertNull(kitsuStatus("watching"))
+        assertEquals(90, kitsuScore(18))
+        assertNull(kitsuScore(null))
+    }
+
+    @Test
+    fun `reads MyAnimeList API statuses`() {
+        assertEquals(ImportStatus.ON_HOLD, malStatus("on_hold"))
+        assertEquals(ImportStatus.PLANNING, malStatus("plan_to_watch"))
+    }
+
+    @Test
+    fun `dates can be short or carry a time`() {
+        assertEquals(ImportDate(2024, 4, null), malDate("2024-04"))
+        assertEquals(ImportDate(2024, null, null), malDate("2024"))
+        assertEquals(ImportDate(2017, 9, 15), malDate("2017-09-15T16:07:56.861Z"))
+    }
+
+    @Test
+    fun `shows that come with an AniList id skip the MyAnimeList lookup`() {
+        val kitsuOnly = ImportEntry(malId = null, title = "Kitsu", status = ImportStatus.WATCHING, aniListId = 500)
+        val both = ImportEntry(malId = 7, title = "Both", status = ImportStatus.WATCHING, aniListId = 501)
+        val plan = planImport(listOf(kitsuOnly, both, kitsuOnly), mapOf(7 to 999), onMyList = emptySet())
+        assertEquals(listOf(ImportMatch(500, kitsuOnly), ImportMatch(501, both)), plan.toAdd)
+    }
+
+    @Test
     fun `time label rounds up to whole minutes`() {
         assertEquals("under a minute", importTimeLabel(10))
         assertEquals("about a minute", importTimeLabel(30))
