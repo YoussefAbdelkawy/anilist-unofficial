@@ -1,0 +1,40 @@
+# Everything the show page needs for one anime, with its next 10 episodes' air times.
+query ShowDetails($id: Int!) {
+  Media(id: $id, type: ANIME) {
+    id
+    title {
+      userPreferred
+      english
+      native
+    }
+    coverImage {
+      large
+    }
+    bannerImage
+    description(asHtml: false)
+    episodes
+    duration
+    status
+    format
+    season
+    seasonYear
+    genres
+    averageScore
+    siteUrl
+    studios(isMain: true) {
+      nodes {
+        name
+      }
+    }
+    nextAiringEpisode {
+      episode
+      airingAt
+    }
+    airingSchedule(notYetAired: true, perPage: 10) {
+      nodes {
+        episode
+        airingAt
+      }
+    }
+  }
+}

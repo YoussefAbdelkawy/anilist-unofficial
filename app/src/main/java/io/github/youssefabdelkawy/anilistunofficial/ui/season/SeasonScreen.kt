@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +58,7 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.details.ShowDetailsScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.shows.AlertModeSheet
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
@@ -98,12 +101,21 @@ private fun SeasonChart(
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
+    // The show whose page is open, if any. The grid's scroll position is kept here so going back
+    // from a show returns to the same place.
+    var openShowId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val gridState = rememberLazyGridState()
+    openShowId?.let { id ->
+        ShowDetailsScreen(mediaId = id, onBack = { openShowId = null }, modifier = modifier)
+        return
+    }
     Column(modifier.fillMaxSize()) {
         SeasonSwitcher(state, onPrevious, onNext, onCurrent)
         FilterRow(state, onToggleFormat, onGenre, onClearFilters)
         PullToRefreshBox(isRefreshing = state.isLoading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 160.dp),
+                state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -143,7 +155,7 @@ private fun SeasonChart(
                 }
                 items(state.visibleShows, key = { it.show.id }) { item ->
                     val id = item.show.id
-                    ShowCard(item, nowEpochSeconds) {
+                    ShowCard(item, nowEpochSeconds, onClick = { openShowId = id }) {
                         ListActions(
                             list = state.myLists[id],
                             isSaving = id in state.saving,
@@ -322,11 +334,14 @@ private fun ListLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
 }
 
-/** One show on the chart: cover, title, studio, countdown, format and genres, then [actions]. */
+/**
+ * One show on the chart: cover, title, studio, countdown, format and genres, then [actions].
+ * Tapping the card opens the show's page.
+ */
 @Composable
-private fun ShowCard(item: ChartShow, nowEpochSeconds: Long, actions: @Composable () -> Unit) {
+private fun ShowCard(item: ChartShow, nowEpochSeconds: Long, onClick: () -> Unit, actions: @Composable () -> Unit) {
     val show = item.show
-    Card {
+    Card(onClick = onClick) {
         AsyncImage(
             model = show.coverUrl,
             contentDescription = "Cover of ${show.title}",

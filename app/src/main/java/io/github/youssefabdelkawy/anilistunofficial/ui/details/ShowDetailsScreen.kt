@@ -1,0 +1,257 @@
+package io.github.youssefabdelkawy.anilistunofficial.ui.details
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import io.github.youssefabdelkawy.anilistunofficial.R
+import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.Season
+import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
+import io.github.youssefabdelkawy.anilistunofficial.domain.Show
+import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
+import io.github.youssefabdelkawy.anilistunofficial.domain.detailsSummary
+import io.github.youssefabdelkawy.anilistunofficial.domain.formatAirTime
+import io.github.youssefabdelkawy.anilistunofficial.domain.formatCountdown
+import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
+import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
+import java.time.ZoneId
+
+/** A show's page, opened from the season chart. Back (the arrow or the system gesture) calls [onBack]. */
+@Composable
+fun ShowDetailsScreen(
+    mediaId: Int,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ShowDetailsViewModel = hiltViewModel()
+) {
+    LaunchedEffect(mediaId) { viewModel.open(mediaId) }
+    BackHandler(onBack = onBack)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Until the new show starts loading, the state can still hold the last one opened.
+    val shown = state.takeIf { it.mediaId == mediaId } ?: ShowDetailsUiState(mediaId, isLoading = true)
+    ShowDetailsContent(shown, onBack = onBack, onRetry = viewModel::retry, modifier = modifier)
+}
+
+@Composable
+private fun ShowDetailsContent(
+    state: ShowDetailsUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    nowEpochSeconds: Long = rememberNowEpochSeconds(),
+    zone: ZoneId = ZoneId.systemDefault()
+) {
+    Column(modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back to the season")
+            }
+            Text(
+                state.details?.show?.title ?: "",
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        val details = state.details
+        when {
+            details != null -> DetailsList(details, nowEpochSeconds, zone)
+            state.isLoading ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else ->
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        state.errorMessage ?: "Couldn't load this show.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 8.dp)) { Text("Try again") }
+                }
+        }
+    }
+}
+
+@Composable
+private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneId) {
+    val show = details.show
+    val uriHandler = LocalUriHandler.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        details.bannerUrl?.let { banner ->
+            item {
+                AsyncImage(
+                    model = banner,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(120.dp)
+                )
+            }
+        }
+        item { Header(details, nowEpochSeconds) }
+        item {
+            OutlinedButton(
+                onClick = { uriHandler.openUri(details.siteUrl) },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Text("Open on AniList")
+            }
+        }
+        details.description?.let { text ->
+            item { Heading("Synopsis") }
+            item {
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
+        if (details.upcoming.isNotEmpty()) {
+            item { Heading("Airing schedule") }
+            items(details.upcoming, key = { it.number }) { episode ->
+                ScheduleRow(episode, nowEpochSeconds, zone)
+            }
+        } else if (show.status == AiringStatus.AIRING || show.status == AiringStatus.NOT_YET_RELEASED) {
+            item { Heading("Airing schedule") }
+            item {
+                Text(
+                    "AniList has no air dates for upcoming episodes yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Cover beside the title, studio, format, season, score, countdown and genres. */
+@Composable
+private fun Header(details: ShowDetails, nowEpochSeconds: Long) {
+    val show = details.show
+    Row(Modifier.padding(horizontal = 16.dp)) {
+        AsyncImage(
+            model = show.coverUrl,
+            contentDescription = "Cover of ${show.title}",
+            contentScale = ContentScale.Crop,
+            modifier =
+            Modifier
+                .width(100.dp)
+                .height(142.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(show.title, style = MaterialTheme.typography.titleMedium)
+            details.otherTitle?.let { SmallLine(it) }
+            details.studio?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            detailsSummary(details.format, show.totalEpisodes, details.minutesPerEpisode)?.let { SmallLine(it) }
+            details.season?.let { SmallLine(it.label) }
+            details.averageScore?.let { SmallLine("Average score $it%") }
+            Text(nextEpisodeLine(show, nowEpochSeconds), style = MaterialTheme.typography.bodyMedium)
+            if (details.genres.isNotEmpty()) SmallLine(details.genres.joinToString(" · "))
+        }
+    }
+}
+
+@Composable
+private fun SmallLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+    )
+}
+
+/** "Episode 8 · Sun 27 Dec, 17:30" with the time left on the right. */
+@Composable
+private fun ScheduleRow(episode: NextEpisode, nowEpochSeconds: Long, zone: ZoneId) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Episode ${episode.number} · ${formatAirTime(episode.airingAtEpochSeconds, zone)}",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            formatCountdown(episode.airingAtEpochSeconds - nowEpochSeconds),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ShowDetailsPreview() {
+    val now = 1_800_000_000L
+    EpisodeAlertsTheme {
+        ShowDetailsContent(
+            state =
+            ShowDetailsUiState(
+                mediaId = 1,
+                details =
+                ShowDetails(
+                    show = Show(1, "Airing show", null, 12, AiringStatus.AIRING, NextEpisode(7, now + 86_400)),
+                    otherTitle = "Native title",
+                    bannerUrl = null,
+                    description = "A quiet town.\n\nSomething happens.",
+                    format = "TV",
+                    minutesPerEpisode = 24,
+                    season = Season(SeasonName.FALL, 2026),
+                    studio = "Studio A",
+                    genres = listOf("Action", "Drama"),
+                    averageScore = 82,
+                    siteUrl = "https://anilist.co/anime/1",
+                    upcoming = listOf(NextEpisode(7, now + 86_400), NextEpisode(8, now + 8 * 86_400))
+                )
+            ),
+            onBack = {},
+            onRetry = {},
+            nowEpochSeconds = now,
+            zone = ZoneId.of("UTC")
+        )
+    }
+}
