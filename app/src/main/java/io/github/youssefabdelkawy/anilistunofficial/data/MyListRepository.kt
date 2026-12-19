@@ -5,6 +5,7 @@ import io.github.youssefabdelkawy.anilistunofficial.data.local.toEntity
 import io.github.youssefabdelkawy.anilistunofficial.data.local.toListEntry
 import io.github.youssefabdelkawy.anilistunofficial.data.local.toViewer
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
+import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +17,11 @@ import kotlinx.coroutines.flow.map
  * [refresh] downloads a fresh copy from AniList and saves it.
  */
 @Singleton
-class MyListRepository @Inject constructor(private val api: AniListRepository, private val dao: MyListDao) {
+class MyListRepository @Inject constructor(
+    private val api: AniListRepository,
+    private val dao: MyListDao,
+    private val alertSettings: AlertSettingsRepository
+) {
     val viewer: Flow<Viewer?> = dao.observeViewer().map { it?.toViewer() }
 
     val entries: Flow<List<ListEntry>> = dao.observeEntries().map { rows -> rows.mapNotNull { it.toListEntry() } }
@@ -25,6 +30,8 @@ class MyListRepository @Inject constructor(private val api: AniListRepository, p
         val viewer = api.getViewer()
         val entries = api.getMyLists(viewer.id)
         dao.replaceAll(viewer.toEntity(), entries.map { it.toEntity() })
+        // Shows newly on the Watching list get the default alert mode.
+        alertSettings.assignDefault(entries.filter { it.list == MyList.WATCHING }.map { it.show.id })
     }
 
     /** Forgets the saved user and lists, on log out. */

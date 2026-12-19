@@ -27,12 +27,19 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.EVERY_N_RANGE
 import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 
 /**
- * The bottom sheet for picking how to be told about one show's new episodes. Every change is passed
+ * The bottom sheet for picking how to be told about new episodes: of one show, or the default for
+ * new shows ([label] and [title] say which). Every change is passed
  * to [onChange] straight away, so there's no Save button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlertModeSheet(showTitle: String, setting: AlertSetting, onChange: (AlertSetting) -> Unit, onDismiss: () -> Unit) {
+fun AlertModeSheet(
+    label: String,
+    title: String,
+    setting: AlertSetting,
+    onChange: (AlertSetting) -> Unit,
+    onDismiss: () -> Unit
+) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -40,9 +47,9 @@ fun AlertModeSheet(showTitle: String, setting: AlertSetting, onChange: (AlertSet
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding()
         ) {
-            Text("Alerts for", style = MaterialTheme.typography.labelLarge)
+            Text(label, style = MaterialTheme.typography.labelLarge)
             Text(
-                showTitle,
+                title,
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
