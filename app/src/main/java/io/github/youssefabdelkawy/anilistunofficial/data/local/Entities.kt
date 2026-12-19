@@ -3,9 +3,12 @@ package io.github.youssefabdelkawy.anilistunofficial.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertProgress
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 
@@ -27,9 +30,18 @@ data class ListEntryEntity(
 @Entity(tableName = "viewer")
 data class ViewerEntity(@PrimaryKey val id: Int, val name: String, val avatarUrl: String?)
 
-/** The newest episode of a show that the user was already notified about, so it isn't sent twice. */
-@Entity(tableName = "notified_episodes")
-data class NotifiedEpisodeEntity(@PrimaryKey val mediaId: Int, val episode: Int)
+/** How the user wants to hear about a show. Shows without a row use the default (every episode). */
+@Entity(tableName = "alert_settings")
+data class AlertSettingEntity(@PrimaryKey val mediaId: Int, val mode: String, val everyN: Int)
+
+/** What the background check remembers about a show between runs (see AlertProgress). */
+@Entity(tableName = "alert_progress")
+data class AlertProgressEntity(
+    @PrimaryKey val mediaId: Int,
+    val lastSeenEpisode: Int,
+    val pendingFirstEpisode: Int?,
+    val pendingCount: Int
+)
 
 /** When the background check last finished. The table only ever has one row, with id 0. */
 @Entity(tableName = "check_state")
@@ -74,3 +86,16 @@ fun ListEntryEntity.toListEntry(): ListEntry? {
 fun Viewer.toEntity() = ViewerEntity(id = id, name = name, avatarUrl = avatarUrl)
 
 fun ViewerEntity.toViewer() = Viewer(id = id, name = name, avatarUrl = avatarUrl)
+
+/** A mode saved by a future version that this one doesn't know falls back to the default. */
+fun AlertSettingEntity.toAlertSetting() = AlertSetting(
+    mode = NotifyMode.entries.firstOrNull { it.name == mode } ?: NotifyMode.EVERY_EPISODE,
+    everyN = everyN
+)
+
+fun AlertSetting.toEntity(mediaId: Int) = AlertSettingEntity(mediaId = mediaId, mode = mode.name, everyN = everyN)
+
+fun AlertProgressEntity.toAlertProgress() = AlertProgress(lastSeenEpisode, pendingFirstEpisode, pendingCount)
+
+fun AlertProgress.toEntity(mediaId: Int) =
+    AlertProgressEntity(mediaId, lastSeenEpisode, pendingFirstEpisode, pendingCount)

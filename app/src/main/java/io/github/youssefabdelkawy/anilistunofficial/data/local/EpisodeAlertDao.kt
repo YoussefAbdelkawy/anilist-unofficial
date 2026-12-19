@@ -5,25 +5,38 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
-/** What the background check remembers between runs: when it last ran and what it already announced. */
+/**
+ * The alert mode of each show, and what the background check remembers between runs: when it last
+ * ran and where each show's alerts are up to.
+ */
 @Dao
 abstract class EpisodeAlertDao {
+    @Query("SELECT * FROM alert_settings")
+    abstract fun observeSettings(): Flow<List<AlertSettingEntity>>
+
+    @Query("SELECT * FROM alert_settings WHERE mediaId IN (:mediaIds)")
+    abstract suspend fun getSettings(mediaIds: List<Int>): List<AlertSettingEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun saveSetting(setting: AlertSettingEntity)
+
     @Query("SELECT lastCheckedAtEpochSeconds FROM check_state WHERE id = 0")
     abstract suspend fun getLastCheckedAt(): Long?
 
-    @Query("SELECT * FROM notified_episodes WHERE mediaId IN (:mediaIds)")
-    abstract suspend fun getNotified(mediaIds: List<Int>): List<NotifiedEpisodeEntity>
+    @Query("SELECT * FROM alert_progress WHERE mediaId IN (:mediaIds)")
+    abstract suspend fun getProgress(mediaIds: List<Int>): List<AlertProgressEntity>
 
-    /** Saves the result of a check in one go: the episodes just announced and the time it ran. */
+    /** Saves the result of a check in one go: where each changed show is up to, and the time it ran. */
     @Transaction
-    open suspend fun saveCheck(notified: List<NotifiedEpisodeEntity>, checkedAtEpochSeconds: Long) {
-        insertNotified(notified)
+    open suspend fun saveCheck(progress: List<AlertProgressEntity>, checkedAtEpochSeconds: Long) {
+        insertProgress(progress)
         insertCheckState(CheckStateEntity(lastCheckedAtEpochSeconds = checkedAtEpochSeconds))
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun insertNotified(rows: List<NotifiedEpisodeEntity>)
+    abstract suspend fun insertProgress(rows: List<AlertProgressEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertCheckState(state: CheckStateEntity)

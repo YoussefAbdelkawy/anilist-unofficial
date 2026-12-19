@@ -3,9 +3,15 @@ package io.github.youssefabdelkawy.anilistunofficial.data
 import io.github.youssefabdelkawy.anilistunofficial.data.auth.AuthRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.local.EpisodeAlertDao
 import io.github.youssefabdelkawy.anilistunofficial.data.local.MyListDao
-import io.github.youssefabdelkawy.anilistunofficial.data.local.NotifiedEpisodeEntity
+import io.github.youssefabdelkawy.anilistunofficial.data.local.toAlertProgress
+import io.github.youssefabdelkawy.anilistunofficial.data.local.toAlertSetting
+import io.github.youssefabdelkawy.anilistunofficial.data.local.toEntity
+import io.github.youssefabdelkawy.anilistunofficial.data.local.toListEntry
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertProgress
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
+import io.github.youssefabdelkawy.anilistunofficial.domain.FollowedShow
 import io.github.youssefabdelkawy.anilistunofficial.domain.checkWindowStart
-import io.github.youssefabdelkawy.anilistunofficial.domain.newEpisodeAlerts
+import io.github.youssefabdelkawy.anilistunofficial.domain.planAlerts
 import io.github.youssefabdelkawy.anilistunofficial.notifications.EpisodeNotifier
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,8 +19,8 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * The work behind the hourly check: finds episodes of the user's Watching shows that aired since
- * the last check and notifies about each one once. Throws on network or API errors so the check
- * can be retried.
+ * the last check and notifies about them as each show's alert mode says (see planAlerts). Throws on
+ * network or API errors so the check can be retried.
  */
 @Singleton
 class NewEpisodeChecker @Inject constructor(
@@ -44,13 +50,25 @@ class NewEpisodeChecker @Inject constructor(
             return
         }
 
-        val watchingIds = myListDao.getWatching().map { it.mediaId }
-        val aired = api.getAiredEpisodes(watchingIds, afterEpochSeconds = start, untilEpochSeconds = nowEpochSeconds)
-        val lastNotified =
-            alertDao.getNotified(aired.map { it.mediaId }.distinct()).associate { it.mediaId to it.episode }
-        val alerts = newEpisodeAlerts(aired, lastNotified)
+        val watching = myListDao.getWatching().mapNotNull { it.toListEntry()?.show }
+        val ids = watching.map { it.id }
+        val aired = api.getAiredEpisodes(ids, afterEpochSeconds = start, untilEpochSeconds = nowEpochSeconds)
+        val settings = alertDao.getSettings(ids).associate { it.mediaId to it.toAlertSetting() }
+        val progress = alertDao.getProgress(ids).associate { it.mediaId to it.toAlertProgress() }
+        val shows =
+            watching.map { show ->
+                FollowedShow(
+                    mediaId = show.id,
+                    title = show.title,
+                    totalEpisodes = show.totalEpisodes,
+                    status = show.status,
+                    setting = settings[show.id] ?: AlertSetting(),
+                    progress = progress[show.id] ?: AlertProgress()
+                )
+            }
+        val plan = planAlerts(shows, aired)
 
-        alerts.forEach(notifier::show)
-        alertDao.saveCheck(alerts.map { NotifiedEpisodeEntity(it.mediaId, it.lastEpisode) }, nowEpochSeconds)
+        plan.alerts.forEach(notifier::show)
+        alertDao.saveCheck(plan.progress.map { (mediaId, p) -> p.toEntity(mediaId) }, nowEpochSeconds)
     }
 }

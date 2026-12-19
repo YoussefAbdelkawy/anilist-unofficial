@@ -14,17 +14,20 @@ import javax.inject.Singleton
 /**
  * The app's local database. Room writes its schema to app/schemas when the app builds.
  *
- * Version 2 added the tables for notifications. Everything here is a copy of AniList data or
- * notification bookkeeping, so an older database is simply wiped and filled again on the next refresh.
+ * Version 2 added the tables for notifications, version 3 the alert mode of each show. Up to version 3
+ * everything here was a copy of AniList data or notification bookkeeping, so an older database is simply
+ * wiped and filled again on the next refresh. From version 3 on, alert_settings holds the user's own
+ * choices: later versions need a real migration so they aren't lost.
  */
 @Database(
     entities = [
         ListEntryEntity::class,
         ViewerEntity::class,
-        NotifiedEpisodeEntity::class,
+        AlertSettingEntity::class,
+        AlertProgressEntity::class,
         CheckStateEntity::class
     ],
-    version = 2
+    version = 3
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun myListDao(): MyListDao

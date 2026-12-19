@@ -3,8 +3,10 @@ package io.github.youssefabdelkawy.anilistunofficial.ui.shows
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.youssefabdelkawy.anilistunofficial.data.AlertSettingsRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.MyListRepository
 import io.github.youssefabdelkawy.anilistunofficial.data.auth.AuthRepository
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
@@ -22,11 +24,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Everything the list screen shows. [errorMessage] is set when the last refresh failed. */
+/**
+ * Everything the list screen shows. [alertSettings] holds the alert mode of each show that has one
+ * (by media id); the rest use the default. [errorMessage] is set when the last refresh failed.
+ */
 data class ShowsUiState(
     val viewer: Viewer? = null,
     val watching: List<ListEntry> = emptyList(),
     val planning: List<ListEntry> = emptyList(),
+    val alertSettings: Map<Int, AlertSetting> = emptyMap(),
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null
 )
@@ -34,17 +40,26 @@ data class ShowsUiState(
 private data class RefreshState(val isRefreshing: Boolean = false, val errorMessage: String? = null)
 
 @HiltViewModel
-class ShowsViewModel @Inject constructor(private val myList: MyListRepository, private val auth: AuthRepository) :
-    ViewModel() {
+class ShowsViewModel @Inject constructor(
+    private val myList: MyListRepository,
+    private val alertSettings: AlertSettingsRepository,
+    private val auth: AuthRepository
+) : ViewModel() {
     private val refreshState = MutableStateFlow(RefreshState())
     private var refreshJob: Job? = null
 
     val uiState: StateFlow<ShowsUiState> =
-        combine(myList.viewer, myList.entries, refreshState) { viewer, entries, refresh ->
+        combine(
+            myList.viewer,
+            myList.entries,
+            alertSettings.settings,
+            refreshState
+        ) { viewer, entries, settings, refresh ->
             ShowsUiState(
                 viewer = viewer,
                 watching = entries.filter { it.list == MyList.WATCHING }.sortedBySoonestEpisode(),
                 planning = entries.filter { it.list == MyList.PLANNING }.sortedBySoonestEpisode(),
+                alertSettings = settings,
                 isRefreshing = refresh.isRefreshing,
                 errorMessage = refresh.errorMessage
             )
@@ -83,6 +98,11 @@ class ShowsViewModel @Inject constructor(private val myList: MyListRepository, p
                     }
                 refreshState.value = RefreshState(errorMessage = error)
             }
+    }
+
+    /** Saves how the user wants to hear about a show. It applies from the next hourly check. */
+    fun setAlert(mediaId: Int, setting: AlertSetting) {
+        viewModelScope.launch { alertSettings.save(mediaId, setting) }
     }
 
     fun logOut() = auth.logOut()
