@@ -11,7 +11,7 @@ Every feature agreed in the planning chat, plus the supporting pieces needed to 
 | 1.3 | Pull your Planning list | 2 | Core |
 | 1.4 | Use your AniList progress (episodes watched) | 2 | Core |
 | 1.5 | Secure token storage, log out, re-login after 1 year | 2 | Support |
-| 1.6 | Import your list from MyAnimeList (or any tracker's MyAnimeList XML export) | 6 | Support |
+| 1.6 | Import your list from MyAnimeList or Kitsu by username, or any tracker's MyAnimeList XML export | 6 | Support |
 
 ## 2. Episode tracking
 

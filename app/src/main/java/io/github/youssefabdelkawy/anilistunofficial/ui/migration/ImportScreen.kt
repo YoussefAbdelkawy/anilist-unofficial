@@ -11,24 +11,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -36,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youssefabdelkawy.anilistunofficial.R
 import io.github.youssefabdelkawy.anilistunofficial.data.migration.ImportState
 import io.github.youssefabdelkawy.anilistunofficial.data.migration.ImportStep
+import io.github.youssefabdelkawy.anilistunofficial.data.migration.OnlineTracker
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportMatch
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportPlan
@@ -49,8 +58,8 @@ private const val MAL_EXPORT_URL = "https://myanimelist.net/panel.php?go=export"
 private const val MAX_TITLES_LISTED = 30
 
 /**
- * Imports a list from MyAnimeList, or any tracker that exports MyAnimeList's file format, into the
- * user's AniList lists. Back (the arrow or the system gesture) calls [onBack]; an import keeps going.
+ * Imports a list from MyAnimeList or Kitsu (by username), or from any tracker that exports
+ * MyAnimeList's file format, into the user's AniList lists. Back (the arrow or the system gesture) calls [onBack]; an import keeps going.
  */
 @Composable
 fun ImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: ImportViewModel = hiltViewModel()) {
@@ -61,7 +70,9 @@ fun ImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: I
     }
     ImportContent(
         state = state,
+        canReadMyAnimeList = viewModel.canReadMyAnimeList,
         onBack = onBack,
+        onReadOnline = viewModel::openOnline,
         // MyAnimeList's .xml.gz has no reliable type on Android, so any file can be picked.
         onPickFile = { pickFile.launch(arrayOf("*/*")) },
         onStart = viewModel::start,
@@ -79,7 +90,9 @@ fun ImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: I
 @Composable
 private fun ImportContent(
     state: ImportUiState,
+    canReadMyAnimeList: Boolean,
     onBack: () -> Unit,
+    onReadOnline: (OnlineTracker, String) -> Unit,
     onPickFile: () -> Unit,
     onStart: () -> Unit,
     onCancel: () -> Unit,
@@ -102,7 +115,7 @@ private fun ImportContent(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (progress.step) {
-                ImportStep.PICK_FILE -> PickFile(state.errorMessage, onPickFile)
+                ImportStep.PICK_FILE -> ChooseSource(state.errorMessage, canReadMyAnimeList, onReadOnline, onPickFile)
                 ImportStep.READING -> Reading()
                 ImportStep.READY -> progress.plan?.let { Ready(it, onStart, onStartOver) }
                 ImportStep.IMPORTING -> Importing(progress, onCancel)
@@ -113,27 +126,58 @@ private fun ImportContent(
 }
 
 @Composable
-private fun PickFile(errorMessage: String?, onPickFile: () -> Unit) {
+private fun ChooseSource(
+    errorMessage: String?,
+    canReadMyAnimeList: Boolean,
+    onReadOnline: (OnlineTracker, String) -> Unit,
+    onPickFile: () -> Unit
+) {
     val uriHandler = LocalUriHandler.current
     Text(
-        "Moving from MyAnimeList or another tracker? Bring your whole anime list over to AniList in one go.",
+        "Moving from MyAnimeList, Kitsu or another tracker? Bring your whole anime list over to AniList " +
+            "in one go. Nothing is changed until you've seen what will be added, and shows already on your " +
+            "AniList lists are left as they are.",
         style = MaterialTheme.typography.bodyLarge
     )
-    Text("1. Export your list", style = MaterialTheme.typography.titleMedium)
+    errorMessage?.let { ErrorText(it) }
+
+    val trackers = if (canReadMyAnimeList) OnlineTracker.entries else listOf(OnlineTracker.KITSU)
+    trackers.forEach { tracker ->
+        HorizontalDivider()
+        UsernameImport(tracker, onReadOnline)
+    }
+
+    HorizontalDivider()
+    Text("From an export file", style = MaterialTheme.typography.titleMedium)
     Text(
         "On MyAnimeList, open the export page and export your anime list. You get a file ending in " +
-            ".xml.gz. Other trackers work too if they can export a \"MyAnimeList XML\" file.",
+            ".xml.gz. Any other tracker that can export a \"MyAnimeList XML\" file works too.",
         style = MaterialTheme.typography.bodyMedium
     )
     OutlinedButton(onClick = { uriHandler.openUri(MAL_EXPORT_URL) }) { Text("Open MyAnimeList's export page") }
-    Text("2. Pick the file", style = MaterialTheme.typography.titleMedium)
+    Button(onClick = onPickFile) { Text("Pick the file") }
+}
+
+/** A username box for a tracker whose public lists can be read online. */
+@Composable
+private fun UsernameImport(tracker: OnlineTracker, onReadOnline: (OnlineTracker, String) -> Unit) {
+    var username by rememberSaveable(tracker) { mutableStateOf("") }
+    val submit = { if (username.isNotBlank()) onReadOnline(tracker, username) }
+    Text("From ${tracker.label}", style = MaterialTheme.typography.titleMedium)
     Text(
-        "Nothing is changed until you've seen what will be added. Shows already on your AniList lists are " +
-            "left as they are.",
+        "Type your ${tracker.label} username. Your list there has to be public.",
         style = MaterialTheme.typography.bodyMedium
     )
-    errorMessage?.let { ErrorText(it) }
-    Button(onClick = onPickFile) { Text("Pick the file") }
+    OutlinedTextField(
+        value = username,
+        onValueChange = { username = it },
+        label = { Text("${tracker.label} username") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { submit() }),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(onClick = submit, enabled = username.isNotBlank()) { Text("Import from ${tracker.label}") }
 }
 
 @Composable
@@ -200,7 +244,7 @@ private fun Done(progress: ImportState, errorMessage: String?, onRetry: () -> Un
     )
     if (progress.wasCancelled) {
         Text(
-            "You stopped the import. Pick the same file again later to add the rest.",
+            "You stopped the import. Import the same list again later to add the rest.",
             style = MaterialTheme.typography.bodyMedium
         )
     }
@@ -276,7 +320,9 @@ private fun ReadyPreview() {
     EpisodeAlertsTheme {
         ImportContent(
             state = ImportUiState(ImportState(step = ImportStep.READY, plan = plan)),
+            canReadMyAnimeList = true,
             onBack = {},
+            onReadOnline = { _, _ -> },
             onPickFile = {},
             onStart = {},
             onCancel = {},
