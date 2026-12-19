@@ -122,6 +122,29 @@ class NotifyModeTest {
     }
 
     @Test
+    fun customNAboveTheEpisodeCountWaitsForTheWholeShow() {
+        // A default of "every 5" on a 3-episode show fires once all 3 have aired.
+        val everyFive = AlertSetting(NotifyMode.EVERY_N, everyN = 5)
+        val plan = planAlerts(listOf(show(setting = everyFive, totalEpisodes = 3)), (1..3).map { aired(1, it) })
+        assertEquals(listOf(EpisodeAlert(1, "Show 1", 1, 3, AlertKind.BINGE, 3)), plan.alerts)
+    }
+
+    @Test
+    fun customNIsKeptForAShowOfUnknownLength() {
+        val everyTwenty = AlertSetting(NotifyMode.EVERY_N, everyN = 20)
+        val plan = planAlerts(listOf(show(setting = everyTwenty, totalEpisodes = null)), (1..19).map { aired(1, it) })
+        assertTrue(plan.alerts.isEmpty())
+    }
+
+    @Test
+    fun episodeCountRanges() {
+        assertEquals(2..12, episodeCountRange(12))
+        assertEquals(2..MAX_EPISODE_COUNT, episodeCountRange(null))
+        assertEquals(2..MAX_EPISODE_COUNT, episodeCountRange(1_100))
+        assertEquals(2..2, episodeCountRange(1))
+    }
+
+    @Test
     fun everyNCountsEpisodesNotNumbers() {
         // AniList sometimes skips a number (a recap that isn't listed): two episodes aired, not three.
         val plan = planAlerts(listOf(show(setting = everyThree)), listOf(aired(1, 4), aired(1, 6)))
@@ -228,6 +251,10 @@ class NotifyModeTest {
     @Test
     fun labels() = assertEquals(
         listOf("Every episode", "Every 3 episodes", "When the season ends", "Off"),
-        listOf(AlertSetting(), everyThree, seasonEnd, AlertSetting(NotifyMode.OFF)).map(::modeLabel)
+        listOf(AlertSetting(), everyThree, seasonEnd, AlertSetting(NotifyMode.OFF)).map { modeLabel(it) }
     )
+
+    @Test
+    fun labelUsesTheCappedN() =
+        assertEquals("Every 4 episodes", modeLabel(AlertSetting(NotifyMode.EVERY_N, everyN = 10), totalEpisodes = 4))
 }

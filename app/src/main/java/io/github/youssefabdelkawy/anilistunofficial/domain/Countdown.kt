@@ -17,3 +17,23 @@ fun formatCountdown(secondsUntilAiring: Long): String {
         else -> "<1m"
     }
 }
+
+/** The time left split into the parts a clock shows. */
+data class CountdownParts(val days: Long, val hours: Int, val minutes: Int, val seconds: Int)
+
+/** Splits [secondsLeft] into days, hours, minutes and seconds. Time that has passed counts as zero. */
+fun countdownParts(secondsLeft: Long): CountdownParts {
+    val left = secondsLeft.coerceAtLeast(0)
+    return CountdownParts(
+        days = left / 86_400,
+        hours = ((left / 3_600) % 24).toInt(),
+        minutes = ((left / 60) % 60).toInt(),
+        seconds = (left % 60).toInt()
+    )
+}
+
+/** The headline above the flip clock, such as "Episode 12 airs in", or null when there's nothing to count down to. */
+fun countdownHeadline(show: Show, nowEpochSeconds: Long): String? {
+    val next = show.nextEpisode ?: return null
+    return if (next.airingAtEpochSeconds > nowEpochSeconds) "Episode ${next.number} airs in" else null
+}

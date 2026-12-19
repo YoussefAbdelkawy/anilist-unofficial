@@ -67,10 +67,12 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
 import io.github.youssefabdelkawy.anilistunofficial.domain.Trailer
+import io.github.youssefabdelkawy.anilistunofficial.domain.countdownHeadline
 import io.github.youssefabdelkawy.anilistunofficial.domain.detailsSummary
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatAirTime
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatCountdown
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.FlipCountdown
 import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 import java.time.ZoneId
@@ -157,6 +159,20 @@ private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneI
             }
         }
         item { Header(details, nowEpochSeconds) }
+        val next = show.nextEpisode
+        countdownHeadline(show, nowEpochSeconds)?.let { headline ->
+            if (next != null) {
+                item {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    ) {
+                        Text(headline, style = MaterialTheme.typography.titleSmall)
+                        FlipCountdown(next.airingAtEpochSeconds, Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+        }
         item {
             OutlinedButton(
                 onClick = { uriHandler.openUri(details.siteUrl) },
@@ -439,7 +455,7 @@ private fun TrailerCard(trailer: Trailer, onClick: () -> Unit) {
     }
 }
 
-/** Cover beside the title, studio, format, season, score, countdown and genres. */
+/** Cover beside the title, studio, format, season, score, airing status and genres. */
 @Composable
 private fun Header(details: ShowDetails, nowEpochSeconds: Long) {
     val show = details.show
@@ -465,7 +481,10 @@ private fun Header(details: ShowDetails, nowEpochSeconds: Long) {
             detailsSummary(details.format, show.totalEpisodes, details.minutesPerEpisode)?.let { SmallLine(it) }
             details.season?.let { SmallLine(it.label) }
             details.averageScore?.let { SmallLine("Average score $it%") }
-            Text(nextEpisodeLine(show, nowEpochSeconds), style = MaterialTheme.typography.bodyMedium)
+            // A coming episode gets the flip clock below; otherwise say where the show is at.
+            if (countdownHeadline(show, nowEpochSeconds) == null) {
+                Text(nextEpisodeLine(show, nowEpochSeconds), style = MaterialTheme.typography.bodyMedium)
+            }
             if (details.genres.isNotEmpty()) SmallLine(details.genres.joinToString(" · "))
         }
     }

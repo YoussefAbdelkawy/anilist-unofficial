@@ -46,15 +46,24 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 import io.github.youssefabdelkawy.anilistunofficial.domain.behindLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.countdownHeadline
 import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.domain.progressLine
+import io.github.youssefabdelkawy.anilistunofficial.ui.FlipClockSize
+import io.github.youssefabdelkawy.anilistunofficial.ui.FlipCountdown
+import io.github.youssefabdelkawy.anilistunofficial.ui.migration.ImportScreen
 import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 
 @Composable
 fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var importing by rememberSaveable { mutableStateOf(false) }
+    if (importing) {
+        ImportScreen(onBack = { importing = false }, modifier = modifier)
+        return
+    }
     ShowsList(
         state = state,
         onRefresh = viewModel::refresh,
@@ -62,6 +71,7 @@ fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltV
         onAlertChange = viewModel::setAlert,
         onDefaultAlertChange = viewModel::setDefaultAlert,
         onBehindReminderChange = viewModel::setBehindReminder,
+        onImport = { importing = true },
         modifier = modifier
     )
 }
@@ -75,6 +85,7 @@ private fun ShowsList(
     onAlertChange: (mediaId: Int, setting: AlertSetting) -> Unit,
     onDefaultAlertChange: (AlertSetting) -> Unit,
     onBehindReminderChange: (BehindSetting) -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
@@ -98,7 +109,12 @@ private fun ShowsList(
             }
             item {
                 TextButton(onClick = { editingBehind = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Behind reminders: ${behindLabel(state.behindReminder)}")
+                    Text("Behind reminders for all shows: ${behindLabel(state.behindReminder)}")
+                }
+            }
+            item {
+                TextButton(onClick = onImport, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Import from MyAnimeList or another tracker")
                 }
             }
             state.errorMessage?.let { message ->
@@ -131,7 +147,9 @@ private fun ShowsList(
             title = entry.show.title,
             setting = settingOf(entry.show.id),
             onChange = { onAlertChange(entry.show.id, it) },
-            onDismiss = { editingId = null }
+            onDismiss = { editingId = null },
+            totalEpisodes = entry.show.totalEpisodes,
+            generalBehind = state.behindReminder
         )
     }
 
@@ -226,11 +244,22 @@ private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long, alert: Pair<AlertS
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                nextEpisodeLine(show, nowEpochSeconds),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            val next = show.nextEpisode
+            val headline = countdownHeadline(show, nowEpochSeconds)
+            if (headline != null && next != null) {
+                Text(headline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                FlipCountdown(
+                    next.airingAtEpochSeconds,
+                    size = FlipClockSize.SMALL,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+            } else {
+                Text(
+                    nextEpisodeLine(show, nowEpochSeconds),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             progressLine(entry)?.let {
                 Text(
                     it,
@@ -240,7 +269,10 @@ private fun EntryRow(entry: ListEntry, nowEpochSeconds: Long, alert: Pair<AlertS
             }
             alert?.let { (setting, onClick) ->
                 TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Alerts: ${modeLabel(setting)}", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Alerts: ${modeLabel(setting, show.totalEpisodes)}",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
@@ -280,6 +312,7 @@ private fun ShowsListPreview() {
             onAlertChange = { _, _ -> },
             onDefaultAlertChange = {},
             onBehindReminderChange = {},
+            onImport = {},
             nowEpochSeconds = now
         )
     }

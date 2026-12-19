@@ -151,6 +151,7 @@ Phases 1–3 already give you an app you can use every day.
 6. Accessibility: content descriptions, large text, contrast.
 7. Optional: Arabic translation with right-to-left layout.
 8. Opt-in crash reporting (Firebase Crashlytics).
+9. Import a list from MyAnimeList or Kitsu (by username) or another tracker (MyAnimeList XML export) into AniList, so people can switch easily.
 
 **Done when**
 - ✅ A friend can install it and set it up without help.
