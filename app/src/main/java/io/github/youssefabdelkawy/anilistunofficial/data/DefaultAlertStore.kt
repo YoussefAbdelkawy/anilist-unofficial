@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsStore by preferencesDataStore(name = "settings")
+/** The app's settings file, shared by the settings stores. */
+internal val Context.settingsStore by preferencesDataStore(name = "settings")
 
 /** The alert mode given to shows when they're first added to the Watching list. */
 @Singleton

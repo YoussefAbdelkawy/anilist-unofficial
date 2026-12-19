@@ -39,12 +39,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
 import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
+import io.github.youssefabdelkawy.anilistunofficial.domain.BehindSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
+import io.github.youssefabdelkawy.anilistunofficial.domain.behindLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.domain.progressLine
@@ -60,6 +62,7 @@ fun ShowsScreen(modifier: Modifier = Modifier, viewModel: ShowsViewModel = hiltV
         onLogOut = viewModel::logOut,
         onAlertChange = viewModel::setAlert,
         onDefaultAlertChange = viewModel::setDefaultAlert,
+        onBehindReminderChange = viewModel::setBehindReminder,
         modifier = modifier
     )
 }
@@ -72,12 +75,14 @@ private fun ShowsList(
     onLogOut: () -> Unit,
     onAlertChange: (mediaId: Int, setting: AlertSetting) -> Unit,
     onDefaultAlertChange: (AlertSetting) -> Unit,
+    onBehindReminderChange: (BehindSetting) -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
     // The show whose alert sheet is open, if any. Kept by id so a refresh doesn't close the sheet.
     var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
     var editingDefault by rememberSaveable { mutableStateOf(false) }
+    var editingBehind by rememberSaveable { mutableStateOf(false) }
     val settingOf = { mediaId: Int -> state.alertSettings[mediaId] ?: state.defaultAlert }
 
     PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
@@ -90,6 +95,11 @@ private fun ShowsList(
             item {
                 TextButton(onClick = { editingDefault = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text("Alerts for new shows: ${modeLabel(state.defaultAlert)}")
+                }
+            }
+            item {
+                TextButton(onClick = { editingBehind = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Behind reminders: ${behindLabel(state.behindReminder)}")
                 }
             }
             state.errorMessage?.let { message ->
@@ -133,6 +143,14 @@ private fun ShowsList(
             setting = state.defaultAlert,
             onChange = onDefaultAlertChange,
             onDismiss = { editingDefault = false }
+        )
+    }
+
+    if (editingBehind) {
+        BehindReminderSheet(
+            setting = state.behindReminder,
+            onChange = onBehindReminderChange,
+            onDismiss = { editingBehind = false }
         )
     }
 }
@@ -274,6 +292,7 @@ private fun ShowsListPreview() {
             onLogOut = {},
             onAlertChange = { _, _ -> },
             onDefaultAlertChange = {},
+            onBehindReminderChange = {},
             nowEpochSeconds = now
         )
     }

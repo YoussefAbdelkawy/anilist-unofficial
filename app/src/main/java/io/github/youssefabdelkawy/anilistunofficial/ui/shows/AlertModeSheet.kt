@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
+import io.github.youssefabdelkawy.anilistunofficial.domain.BEHIND_THRESHOLD_RANGE
+import io.github.youssefabdelkawy.anilistunofficial.domain.BehindSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.EVERY_N_RANGE
 import io.github.youssefabdelkawy.anilistunofficial.domain.NotifyMode
 
@@ -63,8 +67,9 @@ fun AlertModeSheet(
                         onSelect = { onChange(setting.copy(mode = mode)) }
                     )
                     if (mode == NotifyMode.EVERY_N && setting.mode == NotifyMode.EVERY_N) {
-                        EveryNPicker(
+                        NumberStepper(
                             value = setting.everyN,
+                            range = EVERY_N_RANGE,
                             onChange = { onChange(setting.copy(everyN = it)) },
                             modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
                         )
@@ -98,9 +103,62 @@ private fun ModeRow(mode: NotifyMode, everyN: Int, selected: Boolean, onSelect: 
     }
 }
 
-/** A "− 3 +" stepper for N, within [EVERY_N_RANGE]. */
+/**
+ * The bottom sheet for the "you're behind" reminder: on or off, and how many episodes behind.
+ * Changes are passed to [onChange] straight away.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EveryNPicker(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun BehindReminderSheet(setting: BehindSetting, onChange: (BehindSetting) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = setting.enabled,
+                        onValueChange = { onChange(setting.copy(enabled = it)) },
+                        role = Role.Switch
+                    )
+                    .padding(vertical = 8.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Remind me when I'm behind", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Uses your progress on AniList. Shows with alerts off are left out.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                // The whole row is the switch, so the switch itself doesn't take clicks.
+                Switch(checked = setting.enabled, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
+            }
+            if (setting.enabled) {
+                Text(
+                    "When I have this many aired episodes left to watch",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+                )
+                NumberStepper(
+                    value = setting.threshold,
+                    range = BEHIND_THRESHOLD_RANGE,
+                    onChange = { onChange(setting.copy(threshold = it)) }
+                )
+            }
+        }
+    }
+}
+
+/** A "− 3 +" stepper for a number of episodes, within [range]. */
+@Composable
+private fun NumberStepper(value: Int, range: IntRange, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -108,13 +166,13 @@ private fun EveryNPicker(value: Int, onChange: (Int) -> Unit, modifier: Modifier
     ) {
         OutlinedButton(
             onClick = { onChange(value - 1) },
-            enabled = value > EVERY_N_RANGE.first,
+            enabled = value > range.first,
             modifier = Modifier.semantics { contentDescription = "Fewer episodes" }
         ) { Text("−") }
         Text("$value", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(
             onClick = { onChange(value + 1) },
-            enabled = value < EVERY_N_RANGE.last,
+            enabled = value < range.last,
             modifier = Modifier.semantics { contentDescription = "More episodes" }
         ) { Text("+") }
     }
