@@ -15,18 +15,44 @@ enum class NotifyMode {
     OFF
 }
 
-/** A show's alert setting. [everyN] is kept even in other modes, so switching back remembers it. */
-data class AlertSetting(val mode: NotifyMode = NotifyMode.EVERY_EPISODE, val everyN: Int = DEFAULT_EVERY_N)
+/**
+ * A show's alert setting. [everyN] is kept even in other modes, so switching back remembers it.
+ * [behind] is the show's own "you're behind" reminder; the default setting for new shows leaves it at
+ * [ShowBehind.UseDefault].
+ */
+data class AlertSetting(
+    val mode: NotifyMode = NotifyMode.EVERY_EPISODE,
+    val everyN: Int = DEFAULT_EVERY_N,
+    val behind: ShowBehind = ShowBehind.UseDefault
+)
 
 const val DEFAULT_EVERY_N = 3
 
-/** The choices offered for "every N episodes". */
-val EVERY_N_RANGE = 2..12
+/** The largest number the user can pick for a show whose episode count AniList doesn't know. */
+const val MAX_EPISODE_COUNT = 99
 
-/** The setting as a short label, such as "Every 3 episodes". */
-fun modeLabel(setting: AlertSetting): String = when (setting.mode) {
+/**
+ * The numbers the user can pick for "every N episodes" or "N episodes behind" on a show with
+ * [totalEpisodes] episodes: from 2 up to the episode count, since a 12-episode show can't be 13 behind.
+ * With an unknown count (a long-running show, or the default for new shows) it goes up to [MAX_EPISODE_COUNT].
+ */
+fun episodeCountRange(totalEpisodes: Int?): IntRange {
+    val max = (totalEpisodes ?: MAX_EPISODE_COUNT).coerceAtMost(MAX_EPISODE_COUNT)
+    return MIN_EPISODE_COUNT..maxOf(MIN_EPISODE_COUNT, max)
+}
+
+private const val MIN_EPISODE_COUNT = 2
+
+/**
+ * The N actually used for a show with [totalEpisodes] episodes. A default of "every 5" given to a
+ * 3-episode show waits for all 3 instead of never firing.
+ */
+fun AlertSetting.everyNFor(totalEpisodes: Int?): Int = everyN.coerceIn(episodeCountRange(totalEpisodes))
+
+/** The setting as a short label, such as "Every 3 episodes", for a show with [totalEpisodes] episodes. */
+fun modeLabel(setting: AlertSetting, totalEpisodes: Int? = null): String = when (setting.mode) {
     NotifyMode.EVERY_EPISODE -> "Every episode"
-    NotifyMode.EVERY_N -> "Every ${setting.everyN} episodes"
+    NotifyMode.EVERY_N -> "Every ${setting.everyNFor(totalEpisodes)} episodes"
     NotifyMode.SEASON_END -> "When the season ends"
     NotifyMode.OFF -> "Off"
 }
@@ -94,7 +120,13 @@ fun planAlerts(shows: List<FollowedShow>, aired: List<AiredEpisode>): AlertPlan 
                     val first = before.pendingFirstEpisode ?: new.minOfOrNull { it.episode } ?: lastSeen
                     val count = before.pendingCount + new.size
                     val isEveryN = show.setting.mode == NotifyMode.EVERY_N
-                    val ready = if (isEveryN) count >= show.setting.everyN else isSeasonOver(show, lastSeen)
+                    val ready = if (isEveryN) {
+                        count >= show.setting.everyNFor(
+                            show.totalEpisodes
+                        )
+                    } else {
+                        isSeasonOver(show, lastSeen)
+                    }
                     if (ready) {
                         val kind = if (isEveryN) AlertKind.BINGE else AlertKind.SEASON_END
                         alerts += EpisodeAlert(show.mediaId, title, first, lastSeen, kind, count) to airedAt
