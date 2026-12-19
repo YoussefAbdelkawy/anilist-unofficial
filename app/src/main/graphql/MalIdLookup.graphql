@@ -1,0 +1,12 @@
+# The AniList ids of the anime with the given MyAnimeList ids. Ask for at most 50 ids at a time.
+query MalIdLookup($malIds: [Int!]!, $page: Int!) {
+  Page(page: $page, perPage: 50) {
+    pageInfo {
+      hasNextPage
+    }
+    media(idMal_in: $malIds, type: ANIME) {
+      id
+      idMal
+    }
+  }
+}
