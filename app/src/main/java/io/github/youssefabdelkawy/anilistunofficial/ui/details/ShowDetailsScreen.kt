@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,9 +57,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.youssefabdelkawy.anilistunofficial.R
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.CastMember
 import io.github.youssefabdelkawy.anilistunofficial.domain.Description
 import io.github.youssefabdelkawy.anilistunofficial.domain.MediaCard
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.Person
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
@@ -199,6 +203,22 @@ private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneI
                 }
             }
         }
+        if (details.characters.isNotEmpty()) {
+            item { Heading("Characters") }
+            item {
+                ExpandableList(details.characters, itemKey = { it.character.id }) { member ->
+                    CastRow(member, onOpen = uriHandler::openUri)
+                }
+            }
+        }
+        if (details.staff.isNotEmpty()) {
+            item { Heading("Staff") }
+            item {
+                ExpandableList(details.staff, itemKey = { it.person.id }) { member ->
+                    PersonRow(member.person, member.role, onOpen = uriHandler::openUri)
+                }
+            }
+        }
         if (details.upcoming.isNotEmpty()) {
             item { Heading("Airing schedule") }
             items(details.upcoming, key = { it.number }) { episode ->
@@ -233,6 +253,95 @@ private fun DetailsList(details: ShowDetails, nowEpochSeconds: Long, zone: ZoneI
             }
         }
     }
+}
+
+/**
+ * The first few of [all], with a button to show the rest. Used for characters and staff, which can
+ * run to 25 each.
+ */
+@Composable
+private fun <T> ExpandableList(all: List<T>, itemKey: (T) -> Any, row: @Composable (T) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded) all else all.take(COLLAPSED_PEOPLE)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        shown.forEach { item -> key(itemKey(item)) { row(item) } }
+        if (all.size > COLLAPSED_PEOPLE) {
+            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+                Text(if (expanded) "Show fewer" else "Show all ${all.size}")
+            }
+        }
+    }
+}
+
+private const val COLLAPSED_PEOPLE = 6
+
+/**
+ * A character on the left and their voice actors on the right: Japanese, then English below it when
+ * the show has an English dub. Tapping a name opens that page on AniList.
+ */
+@Composable
+private fun CastRow(member: CastMember, onOpen: (String) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Row(Modifier.weight(1f).clickable { onOpen(member.character.siteUrl) }) {
+                PersonPicture(member.character.imageUrl, member.character.name)
+                Column(Modifier.padding(10.dp)) {
+                    Text(member.character.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    if (member.role.isNotEmpty()) SmallLine(member.role)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                listOfNotNull(
+                    member.japanese?.to("Japanese"),
+                    member.english?.to("English")
+                ).forEach { (actor, language) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { onOpen(actor.siteUrl) }
+                    ) {
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp), horizontalAlignment = Alignment.End) {
+                            Text(
+                                actor.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.End,
+                                maxLines = 2
+                            )
+                            SmallLine(language)
+                        }
+                        PersonPicture(actor.imageUrl, actor.name)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A staff member's picture, name and what they did. Tapping opens their AniList page. */
+@Composable
+private fun PersonRow(person: Person, role: String, onOpen: (String) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(10.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { onOpen(person.siteUrl) }) {
+            PersonPicture(person.imageUrl, person.name)
+            Column(Modifier.padding(10.dp)) {
+                Text(person.name, style = MaterialTheme.typography.bodyMedium)
+                if (role.isNotEmpty()) SmallLine(role)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonPicture(url: String?, name: String) {
+    AsyncImage(
+        model = url,
+        contentDescription = "Picture of $name",
+        contentScale = ContentScale.Crop,
+        modifier =
+        Modifier
+            .width(56.dp)
+            .height(80.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    )
 }
 
 /** The synopsis on a card, cut to a few lines until "Read more" is tapped, with its source below. */

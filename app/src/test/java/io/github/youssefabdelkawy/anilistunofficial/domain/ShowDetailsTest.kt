@@ -89,4 +89,26 @@ class ShowDetailsTest {
         assertEquals("Finished", releaseStatusLabel("FINISHED"))
         assertNull(releaseStatusLabel(null))
     }
+
+    @Test
+    fun staffCreditedTwiceIsOneCard() {
+        val director = Person(1, "A", null, "")
+        val writer = Person(2, "B", null, "")
+        assertEquals(
+            listOf(StaffMember(director, "Director, Storyboard (ep 1)"), StaffMember(writer, "Script")),
+            mergeStaffRoles(
+                listOf(
+                    StaffMember(director, "Director"),
+                    StaffMember(writer, "Script"),
+                    StaffMember(director, "Storyboard (ep 1)")
+                )
+            )
+        )
+    }
+
+    @Test
+    fun characterRoles() {
+        assertEquals("Main", characterRoleLabel("MAIN"))
+        assertEquals("", characterRoleLabel(null))
+    }
 }

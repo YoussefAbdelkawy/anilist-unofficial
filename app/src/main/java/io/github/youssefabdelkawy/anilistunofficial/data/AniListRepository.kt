@@ -4,6 +4,7 @@ import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiredEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.CastMember
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartShow
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportDate
 import io.github.youssefabdelkawy.anilistunofficial.domain.ImportMatch
@@ -12,13 +13,17 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.ListEntry
 import io.github.youssefabdelkawy.anilistunofficial.domain.MediaCard
 import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
+import io.github.youssefabdelkawy.anilistunofficial.domain.Person
 import io.github.youssefabdelkawy.anilistunofficial.domain.RelatedMedia
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
 import io.github.youssefabdelkawy.anilistunofficial.domain.ShowDetails
+import io.github.youssefabdelkawy.anilistunofficial.domain.StaffMember
 import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
+import io.github.youssefabdelkawy.anilistunofficial.domain.characterRoleLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatLabel
+import io.github.youssefabdelkawy.anilistunofficial.domain.mergeStaffRoles
 import io.github.youssefabdelkawy.anilistunofficial.domain.parseDescription
 import io.github.youssefabdelkawy.anilistunofficial.domain.relationLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.releaseStatusLabel
@@ -177,9 +182,43 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
             recommendations =
             media.recommendations?.nodes.orEmpty()
                 .mapNotNull { it?.mediaRecommendation?.takeIf { rec -> rec.isAdult != true } }
-                .map { mediaCard(it.id, it.title?.userPreferred, it.coverImage?.large, it.type, it.siteUrl) }
+                .map { mediaCard(it.id, it.title?.userPreferred, it.coverImage?.large, it.type, it.siteUrl) },
+            characters =
+            media.characters?.edges.orEmpty().mapNotNull { edge ->
+                val node = edge?.node ?: return@mapNotNull null
+                CastMember(
+                    character = person(node.id, node.name?.userPreferred, node.image?.large, node.siteUrl, "character"),
+                    role = characterRoleLabel(edge.role?.rawValue),
+                    japanese =
+                    edge.japanese?.firstOrNull()?.let {
+                        person(it.id, it.name?.userPreferred, it.image?.large, it.siteUrl, "staff")
+                    },
+                    english =
+                    edge.english?.firstOrNull()?.let {
+                        person(it.id, it.name?.userPreferred, it.image?.large, it.siteUrl, "staff")
+                    }
+                )
+            },
+            staff =
+            mergeStaffRoles(
+                media.staff?.edges.orEmpty().mapNotNull { edge ->
+                    val node = edge?.node ?: return@mapNotNull null
+                    StaffMember(
+                        person(node.id, node.name?.userPreferred, node.image?.large, node.siteUrl, "staff"),
+                        edge.role.orEmpty()
+                    )
+                }
+            )
         )
     }
+
+    /** [kind] is the AniList page type ("character" or "staff") for when AniList sends no link. */
+    private fun person(id: Int, name: String?, image: String?, siteUrl: String?, kind: String) = Person(
+        id = id,
+        name = name ?: "Unknown",
+        imageUrl = image,
+        siteUrl = siteUrl ?: "https://anilist.co/$kind/$id"
+    )
 
     private fun mediaCard(id: Int, title: String?, cover: String?, type: MediaType?, siteUrl: String?): MediaCard {
         val isAnime = type == MediaType.ANIME

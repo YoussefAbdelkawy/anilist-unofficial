@@ -1,5 +1,5 @@
 # Everything the show page needs for one anime: its next 10 episodes' air times, related anime and
-# manga, trailer and recommendations.
+# manga, trailer, recommendations, characters with their Japanese and English voice actors, and staff.
 query ShowDetails($id: Int!) {
   Media(id: $id, type: ANIME) {
     id
@@ -61,6 +61,56 @@ query ShowDetails($id: Int!) {
         }
       }
     }
+    characters(sort: [ROLE, RELEVANCE, ID], perPage: 25) {
+      edges {
+        role
+        node {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+          siteUrl
+        }
+        japanese: voiceActors(language: JAPANESE, sort: [RELEVANCE, ID]) {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+          siteUrl
+        }
+        english: voiceActors(language: ENGLISH, sort: [RELEVANCE, ID]) {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+          siteUrl
+        }
+      }
+    }
+    staff(sort: [RELEVANCE, ID], perPage: 25) {
+      edges {
+        role
+        node {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+          siteUrl
+        }
+      }
+    }
     recommendations(sort: [RATING_DESC, ID], perPage: 15) {
       nodes {
         mediaRecommendation {
@@ -79,3 +129,4 @@ query ShowDetails($id: Int!) {
     }
   }
 }
+
