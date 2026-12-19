@@ -1,7 +1,7 @@
 name: Test release
 
-# Push a tag like v0.1.0 to build an installable APK and publish it as a
-# pre-release on GitHub. Pull requests that touch this file only build it.
+# Push a tag like v0.1.0, or publish a release with a new tag on GitHub, to
+# build an installable APK and attach it to that release. Pull requests that touch this file only build it.
 on:
   push:
     tags: ["v*"]
@@ -82,7 +82,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/*.apk \
-            --prerelease \
-            --title "Test build ${{ github.ref_name }}" \
-            --notes "Test build for phone testing. Not on Google Play yet. On your phone, open this page, download the APK and allow installing from your browser when Android asks."
+          tag="${{ github.ref_name }}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # The release was made on GitHub first: just attach the APK.
+            gh release upload "$tag" dist/*.apk --clobber
+          else
+            gh release create "$tag" dist/*.apk \
+              --prerelease \
+              --title "Test build $tag" \
+              --notes "Test build for phone testing. Not on Google Play yet. On your phone, open this page, download the APK and allow installing from your browser when Android asks."
+          fi
