@@ -34,6 +34,15 @@ class MyListRepository @Inject constructor(
         alertSettings.assignDefault(entries.filter { it.list == MyList.WATCHING }.map { it.show.id })
     }
 
+    /**
+     * Adds a show to the user's Watching or Planning list on AniList, then downloads the lists again so
+     * the saved copy, the hourly check and the default alert mode all pick it up.
+     */
+    suspend fun add(mediaId: Int, list: MyList) {
+        api.saveToList(mediaId, list)
+        refresh()
+    }
+
     /** Forgets the saved user and lists, on log out. */
     suspend fun clear() = dao.clear()
 }

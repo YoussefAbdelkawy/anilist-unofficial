@@ -14,6 +14,7 @@ import io.github.youssefabdelkawy.anilistunofficial.domain.Viewer
 import io.github.youssefabdelkawy.anilistunofficial.domain.formatLabel
 import io.github.youssefabdelkawy.anilistunofficial.graphql.AiredEpisodesQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.MyListsQuery
+import io.github.youssefabdelkawy.anilistunofficial.graphql.SaveListEntryMutation
 import io.github.youssefabdelkawy.anilistunofficial.graphql.SeasonChartQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.ViewerQuery
 import io.github.youssefabdelkawy.anilistunofficial.graphql.type.MediaListStatus
@@ -101,6 +102,16 @@ class AniListRepository @Inject constructor(private val apollo: ApolloClient) {
             page++
         } while (result?.pageInfo?.hasNextPage == true && page <= MAX_AIRED_PAGES)
         return episodes
+    }
+
+    /** Puts a show on the user's Watching or Planning list on AniList, moving it from any other list. */
+    suspend fun saveToList(mediaId: Int, list: MyList) {
+        val status =
+            when (list) {
+                MyList.WATCHING -> MediaListStatus.CURRENT
+                MyList.PLANNING -> MediaListStatus.PLANNING
+            }
+        apollo.mutation(SaveListEntryMutation(mediaId = mediaId, status = status)).execute().dataOrThrow()
     }
 
     /**

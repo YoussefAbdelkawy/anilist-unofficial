@@ -1,0 +1,7 @@
+# Puts a show on one of the user's lists, or moves it there if it is on another one. Needs a token.
+mutation SaveListEntry($mediaId: Int!, $status: MediaListStatus!) {
+  SaveMediaListEntry(mediaId: $mediaId, status: $status) {
+    id
+    status
+  }
+}

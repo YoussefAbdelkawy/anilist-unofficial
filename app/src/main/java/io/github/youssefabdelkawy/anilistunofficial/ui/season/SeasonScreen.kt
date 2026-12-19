@@ -47,13 +47,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.youssefabdelkawy.anilistunofficial.R
 import io.github.youssefabdelkawy.anilistunofficial.domain.AiringStatus
+import io.github.youssefabdelkawy.anilistunofficial.domain.AlertSetting
 import io.github.youssefabdelkawy.anilistunofficial.domain.ChartShow
+import io.github.youssefabdelkawy.anilistunofficial.domain.MyList
 import io.github.youssefabdelkawy.anilistunofficial.domain.NextEpisode
 import io.github.youssefabdelkawy.anilistunofficial.domain.Season
 import io.github.youssefabdelkawy.anilistunofficial.domain.SeasonName
 import io.github.youssefabdelkawy.anilistunofficial.domain.Show
+import io.github.youssefabdelkawy.anilistunofficial.domain.modeLabel
 import io.github.youssefabdelkawy.anilistunofficial.domain.nextEpisodeLine
 import io.github.youssefabdelkawy.anilistunofficial.ui.rememberNowEpochSeconds
+import io.github.youssefabdelkawy.anilistunofficial.ui.shows.AlertModeSheet
 import io.github.youssefabdelkawy.anilistunofficial.ui.theme.EpisodeAlertsTheme
 
 @Composable
@@ -68,6 +72,10 @@ fun SeasonScreen(modifier: Modifier = Modifier, viewModel: SeasonViewModel = hil
         onToggleFormat = viewModel::toggleFormat,
         onGenre = viewModel::setGenre,
         onClearFilters = viewModel::clearFilters,
+        onAdd = viewModel::addToList,
+        onOpenAlerts = viewModel::openAlertSheet,
+        onCloseAlerts = viewModel::closeAlertSheet,
+        onAlertChange = viewModel::setAlert,
         modifier = modifier
     )
 }
@@ -83,6 +91,10 @@ private fun SeasonChart(
     onToggleFormat: (String) -> Unit,
     onGenre: (String?) -> Unit,
     onClearFilters: () -> Unit,
+    onAdd: (ChartShow, MyList) -> Unit,
+    onOpenAlerts: (mediaId: Int) -> Unit,
+    onCloseAlerts: () -> Unit,
+    onAlertChange: (mediaId: Int, setting: AlertSetting) -> Unit,
     modifier: Modifier = Modifier,
     nowEpochSeconds: Long = rememberNowEpochSeconds()
 ) {
@@ -129,10 +141,34 @@ private fun SeasonChart(
                         }
                     }
                 }
-                items(state.visibleShows, key = { it.show.id }) { ShowCard(it, nowEpochSeconds) }
+                items(state.visibleShows, key = { it.show.id }) { item ->
+                    val id = item.show.id
+                    ShowCard(item, nowEpochSeconds) {
+                        ListActions(
+                            list = state.myLists[id],
+                            isSaving = id in state.saving,
+                            alertSetting = state.alertSettingOf(id),
+                            onAdd = { list -> onAdd(item, list) },
+                            onOpenAlerts = { onOpenAlerts(id) }
+                        )
+                    }
+                }
             }
         }
     }
+
+    // Alerts are only for Watching shows: the hourly check doesn't look at Planning.
+    state.alertSheetFor
+        ?.takeIf { state.myLists[it] == MyList.WATCHING }
+        ?.let { id ->
+            AlertModeSheet(
+                label = "Alerts for",
+                title = state.shows.firstOrNull { it.show.id == id }?.show?.title ?: "",
+                setting = state.alertSettingOf(id),
+                onChange = { onAlertChange(id, it) },
+                onDismiss = onCloseAlerts
+            )
+        }
 }
 
 /** Arrows to step through seasons, and a way back to the season airing now. */
@@ -224,9 +260,71 @@ private fun FilterRow(
     }
 }
 
-/** One show on the chart: cover, title, studio, countdown, format and genres. */
+/**
+ * The bottom of a card. A show on no list gets an Add button with a menu; a Planning show can move
+ * to Watching; a Watching show shows its alert mode, which opens the alert sheet.
+ */
 @Composable
-private fun ShowCard(item: ChartShow, nowEpochSeconds: Long) {
+private fun ListActions(
+    list: MyList?,
+    isSaving: Boolean,
+    alertSetting: AlertSetting,
+    onAdd: (MyList) -> Unit,
+    onOpenAlerts: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val small = PaddingValues(horizontal = 0.dp)
+    when {
+        isSaving ->
+            Text(
+                "Saving to AniList…",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+        list == MyList.WATCHING ->
+            Column {
+                ListLabel("On Watching")
+                TextButton(onClick = onOpenAlerts, contentPadding = small) {
+                    Text("Alerts: ${modeLabel(alertSetting)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        list == MyList.PLANNING ->
+            Column {
+                ListLabel("On Planning")
+                TextButton(onClick = { onAdd(MyList.WATCHING) }, contentPadding = small) { Text("Start watching") }
+            }
+        else ->
+            Box {
+                TextButton(onClick = { menuOpen = true }, contentPadding = small) { Text("+ Add to list") }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Watching") },
+                        onClick = {
+                            menuOpen = false
+                            onAdd(MyList.WATCHING)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Planning") },
+                        onClick = {
+                            menuOpen = false
+                            onAdd(MyList.PLANNING)
+                        }
+                    )
+                }
+            }
+    }
+}
+
+@Composable
+private fun ListLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+/** One show on the chart: cover, title, studio, countdown, format and genres, then [actions]. */
+@Composable
+private fun ShowCard(item: ChartShow, nowEpochSeconds: Long, actions: @Composable () -> Unit) {
     val show = item.show
     Card {
         AsyncImage(
@@ -272,6 +370,7 @@ private fun ShowCard(item: ChartShow, nowEpochSeconds: Long) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            actions()
         }
     }
 }
@@ -307,7 +406,8 @@ private fun SeasonChartPreview() {
                         studio = null,
                         genres = listOf("Romance")
                     )
-                )
+                ),
+                myLists = mapOf(1 to MyList.WATCHING)
             ),
             onPrevious = {},
             onNext = {},
@@ -316,6 +416,10 @@ private fun SeasonChartPreview() {
             onToggleFormat = {},
             onGenre = {},
             onClearFilters = {},
+            onAdd = { _, _ -> },
+            onOpenAlerts = {},
+            onCloseAlerts = {},
+            onAlertChange = { _, _ -> },
             nowEpochSeconds = now
         )
     }
